@@ -1,54 +1,53 @@
 # TalkA
 
-Hold a key, speak, release, and what you said is typed at the cursor of the window that has it. A Japanese
-dictation tool for Windows, built on [speech.cpp](https://github.com/nyosegawa/speech.cpp)'s recognition.
+キーを押している間話し、離すと、そのときカーソルがあるウィンドウに文字が入力されます。Windows のための日本語の
+音声入力ツールで、[speech.cpp](https://github.com/nyosegawa/speech.cpp) の認識エンジンの上で動きます。
 
 ```
-        hold right Shift
+        右Shiftを押す
                 |
                 v
-        the microphone hears
+        マイクが音を拾う
                 |
                 v
-        speech.cpp recognizes the audio
+        speech.cpp が音声を認識する
                 |
                 v
-        the text is typed where the cursor is
+        カーソル位置に文字が入力される
 ```
 
-## What it needs
+## 必要なもの
 
-- Windows 10 or 11, x64.
-- The `speech.dll`, `speech.lib` and `speech.h` of a speech.cpp release, in `bin/`. The release is one archive:
-  `speech-<version>-windows-x64-vulkan.zip` from the releases page.
-- One recognition model, which is not in the archive; see [Models](#models).
+- Windows 10 または 11、x64。
+- speech.cpp のリリースにある `speech.dll`、`speech.lib`、`speech.h` を `bin/` に置く。リリースは1つのアーカイブ:
+  releases ページの `speech-<version>-windows-x64-vulkan.zip`。
+- 認識モデルは1つ。アーカイブには含まれません。[モデル](#モデル) を参照。
 
-## Models
+## モデル
 
-`TalkA --fetch` downloads a model from Hugging Face with the system's curl, into `models/` beside the config. The
-download is pinned by the repository's revision and checked against the SHA-256 the catalog of speech.cpp's release
-gives it, so a file is never used as something it is not. A start that finds the model missing asks on the screen
-instead of fetching.
+`TalkA --fetch` がシステムの curl でモデルを Hugging Face からダウンロードし、設定の隣の `models/` に置きます。
+ダウンロードはリポジトリのリビジョンで固定され、speech.cpp のリリースのカタログが持つ SHA-256 で検証するので、
+別のファイルをモデルとして使うことはありません。起動時にモデルが無ければ、取得せずに画面で尋ねます。
 
 ```
-talka --fetch                              the config's model, at its default type
-talka --fetch parakeet-tdt_ctc-0.6b-ja     the default model, at q8_0
+talka --fetch                             設定のモデルを、既定のタイプで
+talka --fetch parakeet-tdt_ctc-0.6b-ja    既定のモデルを q8_0 で
 talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 ```
 
-| model | default | q8_0 | f16 | q6_k | q5_k | q4_k |
+| モデル | 既定 | q8_0 | f16 | q6_k | q5_k | q4_k |
 |---|---|---|---|---|---|---|
 | `parakeet-tdt_ctc-0.6b-ja` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
 | `reazonspeech-v2` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
 | `qwen3-asr-0.6b` | q8_0 | 842 MB | — | 681 MB | 594 MB | 511 MB |
 
-The three are the Japanese-capable recognition models of the catalog. The file `--fetch` writes is named:
+この3つがカタログの日本語に対応する認識モデルです。`--fetch` が書くファイル名は:
 
-- `parakeet-tdt_ctc-0.6b-ja`: `parakeet-tdt_ctc-0.6B-ja-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `F16`, `Q6_K`, `Q5_K`, `Q4_K`
-- `reazonspeech-v2`: `reazonspeech-nemo-619M-v2-<TYPE>.gguf`, the same five types
-- `qwen3-asr-0.6b`: `Qwen3-ASR-0.6B-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `Q6_K`, `Q5_K`, `Q4_K`
+- `parakeet-tdt_ctc-0.6b-ja`: `parakeet-tdt_ctc-0.6B-ja-<TYPE>.gguf`、`TYPE` は `Q8_0`、`F16`、`Q6_K`、`Q5_K`、`Q4_K`
+- `reazonspeech-v2`: `reazonspeech-nemo-619M-v2-<TYPE>.gguf`、同じ5タイプ
+- `qwen3-asr-0.6b`: `Qwen3-ASR-0.6B-<TYPE>.gguf`、`TYPE` は `Q8_0`、`Q6_K`、`Q5_K`、`Q4_K`
 
-To run one, name its file in `talka.json` and fetch it:
+使うには、そのファイル名を `talka.json` に書いて取得してください。
 
 ```json
 {
@@ -60,37 +59,39 @@ To run one, name its file in `talka.json` and fetch it:
 talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 ```
 
-A download interrupted leaves a `.part` file beside the model, which the next fetch resumes. The progress goes to
-`talka-download.log` beside the executable, which can be read while it runs.
+ダウンロードが中断すると、モデルの隣に `.part` が残り、次回の取得はそれを再開します。進捗は実行ファイルの隣の
+`talka-download.log` に出ます。実行中でも読めます。
 
-So a ZIP of the release folder is small: `talka.exe`, `speech.dll` and `talka.json`, with the model coming down on
-the first run.
+そのためリリースフォルダのZIPは小さくできます: `talka.exe`、`speech.dll`、`talka.json` だけで、モデルは初回起動時に
+ダウンロードされます。
 
-## Build
+## ビルド
 
 ```
 cmake -B build
 cmake --build build --config Release
 ```
 
-`build\Release\talka.exe` and the `speech.dll` beside it are the app.
+`build\Release\talka.exe` と、その隣の `speech.dll` がアプリです。
 
-## Run
+## 実行
 
 ```
 build\Release\talka.exe
 ```
 
-Double-clicking the built executable is enough: the config is looked for beside the executable and then in the
-folders above it, so the one that stands with the `models` folder is found. For an install, put `talka.exe`,
-`speech.dll`, `talka.json` and the `models` folder in one folder and double-click the executable.
+ダブルクリックだけで起動できます。設定は実行ファイルの隣、そしてその上位のフォルダから探すので、`models` フォルダと
+一緒にある設定が見つかります。インストールするときは、`talka.exe`、`speech.dll`、`talka.json`、`models`
+フォルダを1つのフォルダに置き、実行ファイルをダブルクリックしてください。
 
-It sits in the tray with its icon, and writes `talka.log` beside itself. Hold **right Shift**, speak, release:
-the text is typed at the cursor. Right-click the icon for Quit. The tooltip shows the model, the device and the
-rate.
+トレイにアイコンと共に常駐し、自身の隣に `talka.log` を書きます。**右Shift** を押して話し、離すと文字が
+カーソル位置に入力されます。アイコンを右クリックすると Quit があります。ツールチップにはモデル、デバイス、
+サンプルレートが表示されます。
 
-The settings are in `talka.json` beside the executable, written the first time it runs. `talka.json.example` is the
-same file as it is written:
+## 設定
+
+設定は実行ファイルの隣の `talka.json` にあります。最初の実行で書き出されます。`talka.json.example` がその書き出した
+ものと同じです:
 
 ```json
 {
@@ -102,29 +103,30 @@ same file as it is written:
 }
 ```
 
-- `model`: the GGUF file, relative to the config's folder or absolute.
-- `key`: `right-shift`, `right-ctrl`, `right-alt` or `f1` to `f12`.
-- `device`: `auto`, `gpu`, `cpu` or a device's name.
-- `min_seconds`: a hold shorter than this is dropped.
-- `max_seconds`: a hold longer than this is ended and transcribed, so a long dictation does not grow the model's
-  memory without bound (the default model attends over the whole request).
+- `model`: GGUF ファイル。設定ファイルからの相対パスか、絶対パス。
+- `key`: `right-shift`、`right-ctrl`、`right-alt`、`f1` から `f12`。
+- `device`: `auto`、`gpu`、`cpu`、またはデバイス名。
+- `min_seconds`: それより短い押下は捨てられます。
+- `max_seconds`: それより長い押下はその長さで区切って認識します。既定のモデルは要求全体にattendするため、
+  長く押し続けるとメモリが際限なく増えるからです。
 
-### Checks
+### 確認用
 
-- `--console` attaches a console; `talka.log` beside the executable is written either way.
-- `--mic-test SECONDS` prints the microphone's name, rate, sample count and RMS.
-- `--file WAVE` transcribes a WAVE file and prints the text; with `--type` it types it instead.
-- `--text TEXT` types a text, for a check of the typing.
-- `--fetch [MODEL [TYPE]]` fetches a model into the config's folder and checks its SHA-256.
-- `checks/dictate_smoke.ps1` holds the key, plays a recording and reads back what was typed.
+- `--console` を付けるとコンソールを開きます。`talka.log` はどちらの場合も実行ファイルの隣に書かれます。
+- `--mic-test SECONDS` はマイクの名前、サンプルレート、サンプル数、RMS を出力します。
+- `--file WAVE` は WAVE ファイルを認識して文字を出力します。`--type` を付けると、その代わりに入力します。
+- `--text TEXT` は任意の文字を入力します（入力の確認用）。
+- `--fetch [MODEL [TYPE]]` はモデルを設定フォルダに取得し、SHA-256 を検証します。
+- `checks/dictate_smoke.ps1` はキーを押し、録音を再生し、入力された文字を読み戻します。
 
-## How it works
+## 仕組み
 
-A low-level keyboard hook watches one key. The press clears the microphone's buffer and the release takes it: the
-key's interval is the utterance, so no detection model cuts it. A model loaded once at the start recognizes the
-buffer, and the text is sent as Unicode input, one UTF-16 code unit at a time, so it reaches the focused window
-whatever the keyboard layout. The key itself is swallowed, so holding it does not act as Shift in the target.
+キーを1つ監視する低水準キーボードフックがあります。押した時点でマイクのバッファを空にし、離した時点でその内容を
+取ります。つまりキーの押下区間が発話の区切りで、検出モデルで区切る必要はありません。開始時に一度だけ読み込んだ
+モデルがそのバッファを認識し、文字は Unicode 入力として UTF-16 のコード単位ごとに送られるので、キーボード配列に
+依らずフォアグラウンドのウィンドウに届きます。キーそのものは呑むので、押している間、入力先のアプリでShiftとして
+働くこともありません。
 
-The recognition runs on a thread of its own: a low-level hook whose procedure is slow is silently uninstalled by
-Windows, so the hook hands the audio over and keeps watching. The text goes to the window that had the cursor when
-the key went down, restored if the user clicked away while it was recognized.
+認識は専用のスレッドで走ります。手遅れになる低水準フックは Windows が黙ってアンインストールするので、フックは
+音声を渡すだけにして監視を続けます。文字は、キーを押した時点でカーソルがあったウィンドウへ入力します。認識の
+途中でユーザーが別のウィンドウをクリックしていた場合は、入力の直前にそのウィンドウへ戻します。
