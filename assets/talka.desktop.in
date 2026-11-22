@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TalkA
+GenericName=Push-to-talk Japanese dictation
+Comment=Hold a key, speak, and the text is typed at the cursor
+Exec=@TALKA_EXECUTABLE@
+Icon=talka
+Terminal=false
+Categories=Utility;AudioVideo;Accessibility;
+Keywords=japanese;dictation;speech;recognition;push-to-talk;
+StartupNotify=true

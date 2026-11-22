@@ -69,3 +69,11 @@ void type_text(const std::string & text) {
         throw std::runtime_error("cannot type the text: the system refused the input");
     }
 }
+
+void * foreground_window() {
+    return GetForegroundWindow();
+}
+
+void set_foreground_window(void * window) {
+    if (window != nullptr) SetForegroundWindow((HWND) window);
+}

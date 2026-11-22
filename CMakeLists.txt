@@ -1,37 +1,80 @@
 cmake_minimum_required(VERSION 3.20)
 project(talka CXX C)
-enable_language(RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD 99)
 
-if(MSVC)
-    add_compile_options(/W4 /utf-8)
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup")
+if(WIN32)
+    enable_language(RC)
+    if(MSVC)
+        add_compile_options(/W4 /utf-8)
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup")
+    endif()
+
+    # The icon resource names the icon file and the header with its identifier, which are absolute paths of this build.
+    set(TALKA_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/talka.ico")
+    set(TALKA_RESOURCE_H "${CMAKE_CURRENT_SOURCE_DIR}/src/resource.h")
+    configure_file(assets/talka.rc.in "${CMAKE_CURRENT_BINARY_DIR}/talka.rc")
+
+    add_executable(talka
+        src/main.cpp
+        src/config.cpp
+        src/fetch_win.cpp
+        src/microphone.cpp
+        src/models.cpp
+        src/recognizer.cpp
+        src/inject_win.cpp
+        src/hotkey_win.cpp
+        src/tray_win.cpp
+        src/wav.cpp
+        src/miniaudio.c
+        src/platform_win.cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/talka.rc")
+    target_include_directories(talka PRIVATE src bin)
+    target_link_libraries(talka PRIVATE "${CMAKE_SOURCE_DIR}/bin/speech.lib" bcrypt)
+
+    # The engine's DLL belongs beside the executable, as a release of speech.cpp ships it.
+    add_custom_command(TARGET talka POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/speech.dll" "$<TARGET_FILE_DIR:talka>")
+else()
+    # The engine's shared library, the X server for the key and the typing, and GLib's session bus for the tray.
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(ENGINE REQUIRED openssl)
+    pkg_check_modules(X11 REQUIRED x11 xtst xi)
+    pkg_check_modules(GIO REQUIRED gio-2.0)
+    pkg_check_modules(GDKPIXBUF REQUIRED gdk-pixbuf-2.0)
+    find_package(Threads REQUIRED)
+
+    add_executable(talka
+        src/main.cpp
+        src/config.cpp
+        src/fetch_linux.cpp
+        src/microphone.cpp
+        src/models.cpp
+        src/recognizer.cpp
+        src/inject_linux.cpp
+        src/hotkey_linux.cpp
+        src/tray_linux.cpp
+        src/wav.cpp
+        src/miniaudio.c
+        src/platform_linux.cpp)
+    target_include_directories(talka PRIVATE src bin ${ENGINE_INCLUDE_DIRS} ${X11_INCLUDE_DIRS} ${GIO_INCLUDE_DIRS} ${GDKPIXBUF_INCLUDE_DIRS})
+    target_link_libraries(talka PRIVATE
+        "${CMAKE_SOURCE_DIR}/bin/libspeech.so"
+        ${ENGINE_LIBRARIES} ${X11_LIBRARIES} ${GIO_LIBRARIES} ${GDKPIXBUF_LIBRARIES}
+        Threads::Threads ${CMAKE_DL_LIBS} m)
+    # The library is copied beside the executable, and the executable looks for it there.
+    set_target_properties(talka PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN:$ORIGIN/../lib")
+    add_custom_command(TARGET talka POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/libspeech.so.4" "$<TARGET_FILE_DIR:talka>")
+
+    # The launcher and the icon, so a desktop shows the app's own icon and name. The launcher names this
+    # build's executable, which finds its config and models beside itself.
+    set(TALKA_EXECUTABLE "${CMAKE_CURRENT_BINARY_DIR}/talka")
+    configure_file(assets/talka.desktop.in "${CMAKE_CURRENT_BINARY_DIR}/talka.desktop")
+    install(TARGETS talka RUNTIME DESTINATION bin)
+    install(FILES "${CMAKE_SOURCE_DIR}/bin/libspeech.so.4" DESTINATION lib)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/talka.desktop" DESTINATION share/applications)
+    install(FILES assets/TalkA.png DESTINATION share/icons/hicolor/256x256/apps RENAME talka.png)
 endif()
-
-# The icon resource names the icon file and the header with its identifier, which are absolute paths of this build.
-set(TALKA_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/talka.ico")
-set(TALKA_RESOURCE_H "${CMAKE_CURRENT_SOURCE_DIR}/src/resource.h")
-configure_file(assets/talka.rc.in "${CMAKE_CURRENT_BINARY_DIR}/talka.rc")
-
-add_executable(talka
-    src/main.cpp
-    src/config.cpp
-    src/fetch.cpp
-    src/microphone.cpp
-    src/models.cpp
-    src/recognizer.cpp
-    src/inject.cpp
-    src/hotkey.cpp
-    src/tray.cpp
-    src/wav.cpp
-    src/miniaudio.c
-    "${CMAKE_CURRENT_BINARY_DIR}/talka.rc")
-target_include_directories(talka PRIVATE src bin)
-target_link_libraries(talka PRIVATE "${CMAKE_SOURCE_DIR}/bin/speech.lib" bcrypt)
-
-# The engine's DLL belongs beside the executable, as a release of speech.cpp ships it.
-add_custom_command(TARGET talka POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/speech.dll" "$<TARGET_FILE_DIR:talka>")

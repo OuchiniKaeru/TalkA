@@ -4,6 +4,10 @@ bin/speech.dll
 bin/speech.exe
 bin/speech.lib
 
+# The engine's Linux shared library, fetched from a speech.cpp release the same way.
+bin/libspeech.so
+bin/libspeech.so.*
+
 # The weights, fetched with --fetch, and the build.
 models/
 build/
@@ -16,3 +20,8 @@ talka-download.log
 sample.wav
 clip.txt
 CONERR$
+
+# Packaged releases and the folder they are staged in.
+dist/
+TalkA-*.tar.gz
+TalkA-*.zip

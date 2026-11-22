@@ -1,5 +1,7 @@
 #include "microphone.h"
 
+#include <stdexcept>
+
 #include "miniaudio.h"
 
 struct Microphone::Device {

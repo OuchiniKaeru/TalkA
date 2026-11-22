@@ -1,7 +1,7 @@
 # TalkA
 
-キーを押している間話し、離すと、そのときカーソルがあるウィンドウに文字が入力されます。Windows のための日本語の
-音声入力ツールで、[speech.cpp](https://github.com/nyosegawa/speech.cpp) の認識エンジンの上で動きます。
+キーを押している間話し、離すと、そのときカーソルがあるウィンドウに文字が入力されます。Windows と Linux のための
+日本語の音声入力ツールで、[speech.cpp](https://github.com/nyosegawa/speech.cpp) の認識エンジンの上で動きます。
 
 ```
         右Shiftを押す
@@ -18,9 +18,10 @@
 
 ## 必要なもの
 
-- Windows 10 または 11、x64。
-- speech.cpp のリリースにある `speech.dll`、`speech.lib`、`speech.h` を `bin/` に置く。リリースは1つのアーカイブ:
-  releases ページの `speech-<version>-windows-x64-vulkan.zip`。
+- Windows 10 または 11、x64。または Linux（X11、x64）。
+- speech.cpp のリリースにあるエンジンを `bin/` に置く。Windows は `speech.dll`、`speech.lib`、`speech.h`
+  （releases ページの `speech-<version>-windows-x64-vulkan.zip`）、Linux は `libspeech.so.4` と `libspeech.so`
+  （`speech-<version>-linux-x64-cpu.zip`）。
 - 認識モデルは1つ。アーカイブには含まれません。[モデル](#モデル) を参照。
 
 ## モデル
@@ -62,8 +63,8 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 ダウンロードが中断すると、モデルの隣に `.part` が残り、次回の取得はそれを再開します。進捗は実行ファイルの隣の
 `talka-download.log` に出ます。実行中でも読めます。
 
-そのためリリースフォルダのZIPは小さくできます: `talka.exe`、`speech.dll`、`talka.json` だけで、モデルは初回起動時に
-ダウンロードされます。
+そのためリリースのアーカイブは小さくできます。Windows は `talka.exe`、`speech.dll`、`talka.json` のZIP、
+Linux は `talka`、`libspeech.so.4`、`talka.json` のtar.gz だけで、モデルは初回起動時にダウンロードされます。
 
 ## ビルド
 
@@ -74,15 +75,44 @@ cmake --build build --config Release
 
 `build\Release\talka.exe` と、その隣の `speech.dll` がアプリです。
 
+## Linux ビルド
+
+speech.cpp の Linux リリース（`speech-<version>-linux-x64-cpu.zip`）から `libspeech.so.4` と `libspeech.so` を
+`bin/` に置きます。必要なものは libx11、libxtst、libxi、libgio-2.0、libgdk-pixbuf-2.0、OpenSSL、cmake、g++ です。
+
+```
+cmake -B build
+cmake --build build
+build/talka
+```
+
+キーの監視と文字の入力は X11 の機能なので、XWayland ではなく X11 のセッションで動きます。タスクトレイのアイコンは
+`assets/TalkA.png` から送られます。ランチャとそのアイコンを入れるには:
+
+```
+cmake --install build --prefix ~/.local
+gtk-update-icon-cache -f ~/.local/share/icons/hicolor
+```
+
 ## 実行
+
+Windows:
 
 ```
 build\Release\talka.exe
 ```
 
-ダブルクリックだけで起動できます。設定は実行ファイルの隣、そしてその上位のフォルダから探すので、`models` フォルダと
-一緒にある設定が見つかります。インストールするときは、`talka.exe`、`speech.dll`、`talka.json`、`models`
-フォルダを1つのフォルダに置き、実行ファイルをダブルクリックしてください。
+Linux:
+
+```
+build/talka
+```
+
+ダブルクリック（Windows）か `build/talka`（Linux）で起動できます。設定は実行ファイルの隣、そしてその上位のフォルダから
+探すので、`models` フォルダと一緒にある設定が見つかります。インストールするときは、Windows は `talka.exe`、
+`speech.dll`、`talka.json`、`models` フォルダを、Linux は `talka`、`libspeech.so.4`、`talka.json`、`models`
+フォルダを1つのフォルダに置いてください。Linux のランチャとアイコンは
+`cmake --install build --prefix ~/.local` を参照。
 
 トレイにアイコンと共に常駐し、自身の隣に `talka.log` を書きます。**右Shift** を押して話し、離すと文字が
 カーソル位置に入力されます。アイコンを右クリックすると Quit があります。ツールチップにはモデル、デバイス、
@@ -130,3 +160,8 @@ build\Release\talka.exe
 認識は専用のスレッドで走ります。手遅れになる低水準フックは Windows が黙ってアンインストールするので、フックは
 音声を渡すだけにして監視を続けます。文字は、キーを押した時点でカーソルがあったウィンドウへ入力します。認識の
 途中でユーザーが別のウィンドウをクリックしていた場合は、入力の直前にそのウィンドウへ戻します。
+
+Linux ではキーの監視に XInput2 の `XIGrabKeycode`（`XIAnyModifier`、`owner_events=False`）を使い、文字の入力は
+XTest と未使用 keycode の keysym 差し替えで行います。`XGrabKey` は fcitx5 などのインプットメソッドに先取される
+ため、XInput2 の grab にしています。文字は複数の keycode にまとめて keysym を置いて一度に送ることで、マッピングの
+更新が受信側に追いつくようにしています。

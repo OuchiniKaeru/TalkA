@@ -1,7 +1,7 @@
 # TalkA
 
 Hold a key, speak, release, and what you said is typed at the cursor of the window that has it. A Japanese
-dictation tool for Windows, built on [speech.cpp](https://github.com/nyosegawa/speech.cpp)'s recognition.
+dictation tool for Windows and Linux, built on [speech.cpp](https://github.com/nyosegawa/speech.cpp)'s recognition.
 
 ```
         hold right Shift
@@ -18,9 +18,10 @@ dictation tool for Windows, built on [speech.cpp](https://github.com/nyosegawa/s
 
 ## What it needs
 
-- Windows 10 or 11, x64.
-- The `speech.dll`, `speech.lib` and `speech.h` of a speech.cpp release, in `bin/`. The release is one archive:
-  `speech-<version>-windows-x64-vulkan.zip` from the releases page.
+- Windows 10 or 11, x64, or Linux (X11, x64).
+- The engine of a speech.cpp release, in `bin/`. On Windows `speech.dll`, `speech.lib` and `speech.h`
+  (`speech-<version>-windows-x64-vulkan.zip` from the releases page); on Linux `libspeech.so.4` and `libspeech.so`
+  (`speech-<version>-linux-x64-cpu.zip`).
 - One recognition model, which is not in the archive; see [Models](#models).
 
 ## Models
@@ -63,8 +64,8 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 A download interrupted leaves a `.part` file beside the model, which the next fetch resumes. The progress goes to
 `talka-download.log` beside the executable, which can be read while it runs.
 
-So a ZIP of the release folder is small: `talka.exe`, `speech.dll` and `talka.json`, with the model coming down on
-the first run.
+So a release archive is small: a ZIP of `talka.exe`, `speech.dll` and `talka.json` on Windows, a tar.gz of `talka`,
+`libspeech.so.4` and `talka.json` on Linux, with the model coming down on the first run.
 
 ## Build
 
@@ -75,15 +76,43 @@ cmake --build build --config Release
 
 `build\Release\talka.exe` and the `speech.dll` beside it are the app.
 
+## Linux build
+
+Put `libspeech.so.4` and `libspeech.so` from a speech.cpp Linux release
+(`speech-<version>-linux-x64-cpu.zip`) into `bin/`. The needs are libx11, libxtst, libxi, libgio-2.0,
+libgdk-pixbuf-2.0, OpenSSL, cmake and g++.
+
+```
+cmake -B build
+cmake --build build
+build/talka
+```
+
+The key watch and the typing are X11 features, so it runs on an X11 session rather than XWayland. The tray icon
+comes from `assets/TalkA.png`. For a launcher and its icon:
+
+```
+cmake --install build --prefix ~/.local
+gtk-update-icon-cache -f ~/.local/share/icons/hicolor
+```
+
 ## Run
 
 ```
 build\Release\talka.exe
 ```
 
-Double-clicking the built executable is enough: the config is looked for beside the executable and then in the
-folders above it, so the one that stands with the `models` folder is found. For an install, put `talka.exe`,
-`speech.dll`, `talka.json` and the `models` folder in one folder and double-click the executable.
+Linux:
+
+```
+build/talka
+```
+
+Double-clicking the built executable (Windows) or running `build/talka` (Linux) is enough: the config is looked for
+beside the executable and then in the folders above it, so the one that stands with the `models` folder is found. For
+an install, put `talka.exe`, `speech.dll`, `talka.json` and the `models` folder (Windows) or `talka`,
+`libspeech.so.4`, `talka.json` and the `models` folder (Linux) in one folder. For the Linux launcher and icon, see
+`cmake --install build --prefix ~/.local`.
 
 It sits in the tray with its icon, and writes `talka.log` beside itself. Hold **right Shift**, speak, release:
 the text is typed at the cursor. Right-click the icon for Quit. The tooltip shows the model, the device and the
@@ -128,3 +157,8 @@ whatever the keyboard layout. The key itself is swallowed, so holding it does no
 The recognition runs on a thread of its own: a low-level hook whose procedure is slow is silently uninstalled by
 Windows, so the hook hands the audio over and keeps watching. The text goes to the window that had the cursor when
 the key went down, restored if the user clicked away while it was recognized.
+
+On Linux the key is watched with XInput2's `XIGrabKeycode` (`XIAnyModifier`, `owner_events=False`) and the text is
+typed with XTest and keysym substitution on spare keycodes. `XGrabKey` is taken first by an input method such as
+fcitx5, so the XInput2 grab is used. The keysyms of several keycodes are set at once and sent together, so the
+mapping update reaches the receiver before the keys.
