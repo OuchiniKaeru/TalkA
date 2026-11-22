@@ -1,0 +1,130 @@
+# TalkA
+
+Hold a key, speak, release, and what you said is typed at the cursor of the window that has it. A Japanese
+dictation tool for Windows, built on [speech.cpp](https://github.com/nyosegawa/speech.cpp)'s recognition.
+
+```
+        hold right Shift
+                |
+                v
+        the microphone hears
+                |
+                v
+        speech.cpp recognizes the audio
+                |
+                v
+        the text is typed where the cursor is
+```
+
+## What it needs
+
+- Windows 10 or 11, x64.
+- The `speech.dll`, `speech.lib` and `speech.h` of a speech.cpp release, in `bin/`. The release is one archive:
+  `speech-<version>-windows-x64-vulkan.zip` from the releases page.
+- One recognition model, which is not in the archive; see [Models](#models).
+
+## Models
+
+`TalkA --fetch` downloads a model from Hugging Face with the system's curl, into `models/` beside the config. The
+download is pinned by the repository's revision and checked against the SHA-256 the catalog of speech.cpp's release
+gives it, so a file is never used as something it is not. A start that finds the model missing asks on the screen
+instead of fetching.
+
+```
+talka --fetch                              the config's model, at its default type
+talka --fetch parakeet-tdt_ctc-0.6b-ja     the default model, at q8_0
+talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
+```
+
+| model | default | q8_0 | f16 | q6_k | q5_k | q4_k |
+|---|---|---|---|---|---|---|
+| `parakeet-tdt_ctc-0.6b-ja` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
+| `reazonspeech-v2` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
+| `qwen3-asr-0.6b` | q8_0 | 842 MB | — | 681 MB | 594 MB | 511 MB |
+
+The three are the Japanese-capable recognition models of the catalog. The file `--fetch` writes is named:
+
+- `parakeet-tdt_ctc-0.6b-ja`: `parakeet-tdt_ctc-0.6B-ja-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `F16`, `Q6_K`, `Q5_K`, `Q4_K`
+- `reazonspeech-v2`: `reazonspeech-nemo-619M-v2-<TYPE>.gguf`, the same five types
+- `qwen3-asr-0.6b`: `Qwen3-ASR-0.6B-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `Q6_K`, `Q5_K`, `Q4_K`
+
+To run one, name its file in `talka.json` and fetch it:
+
+```json
+{
+  "model": "models/parakeet-tdt_ctc-0.6B-ja-Q4_K.gguf"
+}
+```
+
+```
+talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
+```
+
+A download interrupted leaves a `.part` file beside the model, which the next fetch resumes. The progress goes to
+`talka-download.log` beside the executable, which can be read while it runs.
+
+So a ZIP of the release folder is small: `talka.exe`, `speech.dll` and `talka.json`, with the model coming down on
+the first run.
+
+## Build
+
+```
+cmake -B build
+cmake --build build --config Release
+```
+
+`build\Release\talka.exe` and the `speech.dll` beside it are the app.
+
+## Run
+
+```
+build\Release\talka.exe
+```
+
+Double-clicking the built executable is enough: the config is looked for beside the executable and then in the
+folders above it, so the one that stands with the `models` folder is found. For an install, put `talka.exe`,
+`speech.dll`, `talka.json` and the `models` folder in one folder and double-click the executable.
+
+It sits in the tray with its icon, and writes `talka.log` beside itself. Hold **right Shift**, speak, release:
+the text is typed at the cursor. Right-click the icon for Quit. The tooltip shows the model, the device and the
+rate.
+
+The settings are in `talka.json` beside the executable, written the first time it runs. `talka.json.example` is the
+same file as it is written:
+
+```json
+{
+  "model": "models/parakeet-tdt_ctc-0.6B-ja-Q8_0.gguf",
+  "key": "right-shift",
+  "device": "auto",
+  "min_seconds": 0.2,
+  "max_seconds": 30
+}
+```
+
+- `model`: the GGUF file, relative to the config's folder or absolute.
+- `key`: `right-shift`, `right-ctrl`, `right-alt` or `f1` to `f12`.
+- `device`: `auto`, `gpu`, `cpu` or a device's name.
+- `min_seconds`: a hold shorter than this is dropped.
+- `max_seconds`: a hold longer than this is ended and transcribed, so a long dictation does not grow the model's
+  memory without bound (the default model attends over the whole request).
+
+### Checks
+
+- `--console` attaches a console; `talka.log` beside the executable is written either way.
+- `--mic-test SECONDS` prints the microphone's name, rate, sample count and RMS.
+- `--file WAVE` transcribes a WAVE file and prints the text; with `--type` it types it instead.
+- `--text TEXT` types a text, for a check of the typing.
+- `--fetch [MODEL [TYPE]]` fetches a model into the config's folder and checks its SHA-256.
+- `checks/dictate_smoke.ps1` holds the key, plays a recording and reads back what was typed.
+
+## How it works
+
+A low-level keyboard hook watches one key. The press clears the microphone's buffer and the release takes it: the
+key's interval is the utterance, so no detection model cuts it. A model loaded once at the start recognizes the
+buffer, and the text is sent as Unicode input, one UTF-16 code unit at a time, so it reaches the focused window
+whatever the keyboard layout. The key itself is swallowed, so holding it does not act as Shift in the target.
+
+The recognition runs on a thread of its own: a low-level hook whose procedure is slow is silently uninstalled by
+Windows, so the hook hands the audio over and keeps watching. The text goes to the window that had the cursor when
+the key went down, restored if the user clicked away while it was recognized.

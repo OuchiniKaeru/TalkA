@@ -1,0 +1,7 @@
+{
+  "model": "models/parakeet-tdt_ctc-0.6B-ja-Q8_0.gguf",
+  "key": "right-shift",
+  "device": "auto",
+  "min_seconds": 0.2,
+  "max_seconds": 30
+}

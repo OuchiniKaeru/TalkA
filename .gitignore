@@ -1,0 +1,18 @@
+# The engine of a speech.cpp release: the build links the .lib and the app runs with the .dll. Download it from a
+# release of speech.cpp and unpack it into bin/; the header is the one part that is kept.
+bin/speech.dll
+bin/speech.exe
+bin/speech.lib
+
+# The weights, fetched with --fetch, and the build.
+models/
+build/
+
+# What a run leaves behind.
+talka.json
+talka.log
+talka-download.log
+*.part
+sample.wav
+clip.txt
+CONERR$

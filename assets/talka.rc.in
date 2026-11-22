@@ -1,0 +1,4 @@
+#include <windows.h>
+#include "@TALKA_RESOURCE_H@"
+
+IDI_TALKA_ICON ICON "@TALKA_ICON@"
