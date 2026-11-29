@@ -10,6 +10,19 @@
 
 #include "resource.h"
 
+struct TrayState {
+    static constexpr unsigned kTrayMessage = WM_APP + 1;
+    static constexpr unsigned kRefreshMessage = WM_APP + 2;
+    static constexpr unsigned kQuit = 1;
+
+    HWND window = nullptr;
+    void * icon = nullptr;
+    unsigned long long timer = 0;
+    std::function<void()> on_expire;
+    std::mutex mutex;
+    std::string tooltip;
+};
+
 namespace {
 
 constexpr const char * kClassName = "talka-tray";
@@ -72,19 +85,6 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wParam, LPARAM lP
 }
 
 }  // namespace
-
-struct TrayState {
-    static constexpr unsigned kTrayMessage = WM_APP + 1;
-    static constexpr unsigned kRefreshMessage = WM_APP + 2;
-    static constexpr unsigned kQuit = 1;
-
-    HWND window = nullptr;
-    void * icon = nullptr;
-    unsigned long long timer = 0;
-    std::function<void()> on_expire;
-    std::mutex mutex;
-    std::string tooltip;
-};
 
 Tray::Tray(const std::string & tooltip, const std::string &) : state_(new TrayState) {
     if (g_atom == 0) {

@@ -6,6 +6,19 @@
 #include <string>
 #include <thread>
 
+struct HotkeyState {
+    std::string name;
+    int vk = 0;
+    int vk_right = 0;
+    bool extended = false;
+    bool pressed = false;
+    bool busy = false;
+    void * hook = nullptr;
+    std::thread thread;
+    std::function<void()> on_press;
+    std::function<void()> on_release;
+};
+
 namespace {
 
 HotkeyState * watching = nullptr;
@@ -68,19 +81,6 @@ LRESULT CALLBACK hook(int code, WPARAM wParam, LPARAM lParam) {
 }
 
 }  // namespace
-
-struct HotkeyState {
-    std::string name;
-    int vk = 0;
-    int vk_right = 0;
-    bool extended = false;
-    bool pressed = false;
-    bool busy = false;
-    void * hook = nullptr;
-    std::thread thread;
-    std::function<void()> on_press;
-    std::function<void()> on_release;
-};
 
 Hotkey::Hotkey(const std::string & key) : state_(new HotkeyState) {
     const Key * found = find_key(key);

@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <stdexcept>
 
+#include "log.h"
+
 void platform_startup() {
 }
 
