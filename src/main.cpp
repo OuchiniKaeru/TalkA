@@ -23,6 +23,7 @@
 #include "microphone.h"
 #include "models.h"
 #include "platform.h"
+#include "progress.h"
 #include "recognizer.h"
 #include "speech.h"
 #include "tray.h"
@@ -236,7 +237,39 @@ int main(int argc, char ** argv) {
             }
             try {
                 log("fetching %s\n", model.c_str());
+                // A start without a terminal has nowhere to watch the log, so the box shows what the log says.
+                FILE * box = nullptr;
+                std::thread reader;
+                if (progress_box_available()) {
+                    box = popen(("zenity --progress --pulsate --auto-close --title TalkA --text \"fetching " +
+                                 std::string(entry->name) + " ...\"")
+                                        .c_str(),
+                                "w");
+                }
+                if (box != nullptr) {
+                    reader = std::thread([box, log_path] {
+                        FILE * log = std::fopen(log_path.c_str(), "r");
+                        if (log == nullptr) return;
+                        std::string text;
+                        char buffer[512];
+                        size_t read = 0;
+                        while ((read = std::fread(buffer, 1, sizeof buffer, log)) > 0) {
+                            text.append(buffer, read);
+                            const std::string line = progress_line(text);
+                            if (line.empty()) continue;
+                            std::fprintf(box, "%s\n", line.c_str());
+                            std::fflush(box);
+                            if (line == "100") break;
+                            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                        }
+                        std::fclose(log);
+                    });
+                }
                 fetch_model(*entry, model_folder, log_path);
+                if (box != nullptr) {
+                    reader.join();
+                    pclose(box);
+                }
             } catch (const std::exception & failure) {
                 fail(failure.what());
             }

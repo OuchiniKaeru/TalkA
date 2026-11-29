@@ -24,6 +24,7 @@ if(WIN32)
         src/fetch_win.cpp
         src/microphone.cpp
         src/models.cpp
+        src/progress.cpp
         src/recognizer.cpp
         src/inject_win.cpp
         src/hotkey_win.cpp
@@ -54,6 +55,7 @@ else()
         src/fetch_linux.cpp
         src/microphone.cpp
         src/models.cpp
+        src/progress.cpp
         src/recognizer.cpp
         src/inject_linux.cpp
         src/hotkey_linux.cpp
@@ -95,6 +97,10 @@ target_include_directories(talka_config_check PRIVATE src)
 if(MSVC)
     target_link_options(talka_config_check PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
 endif()
+
+# The progress a line of the download log says, which the zenity box shows.
+add_executable(talka_progress_check checks/progress_check.cpp src/progress.cpp)
+target_include_directories(talka_progress_check PRIVATE src)
 
 # The question a desktop start asks, checked with a stand-in for zenity.
 if(UNIX AND NOT APPLE)
