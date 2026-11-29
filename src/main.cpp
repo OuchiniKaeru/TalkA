@@ -235,44 +235,64 @@ int main(int argc, char ** argv) {
             if (!ask_question(question)) {
                 fail("no model at " + model);
             }
-            try {
-                log("fetching %s\n", model.c_str());
-                // A start without a terminal has nowhere to watch the log, so the box shows what the log says.
-                FILE * box = nullptr;
-                std::thread reader;
-                if (progress_box_available()) {
-                    box = popen(("zenity --progress --pulsate --auto-close --title TalkA --text \"fetching " +
-                                 std::string(entry->name) + " ...\"")
-                                        .c_str(),
-                                "w");
-                }
-                if (box != nullptr) {
-                    reader = std::thread([box, log_path] {
-                        FILE * log = std::fopen(log_path.c_str(), "r");
-                        if (log == nullptr) return;
-                        std::string text;
-                        char buffer[512];
-                        size_t read = 0;
-                        while ((read = std::fread(buffer, 1, sizeof buffer, log)) > 0) {
+            log("fetching %s\n", model.c_str());
+            // The fetch writes its progress to the log; a start without a terminal has nowhere to watch it, so a box
+            // follows the log's tail. The box is a courtesy: when it cannot be opened, or is closed, the fetch goes on.
+            std::atomic<bool> done{false};
+#if !defined(_WIN32)
+            FILE * box = progress_box_available()
+                                 ? popen(("zenity --progress --pulsate --auto-close --title TalkA --text \"fetching " +
+                                          std::string(entry->name) + " ...\"").c_str(), "w")
+                                 : nullptr;
+            std::thread reader;
+            if (box != nullptr) {
+                reader = std::thread([box, log_path, &done] {
+                    FILE * log = std::fopen(log_path.c_str(), "r");
+                    if (log == nullptr) return;
+                    std::string text;
+                    size_t at = 0;
+                    char buffer[512];
+                    while (true) {
+                        const size_t read = std::fread(buffer, 1, sizeof buffer, log);
+                        if (read > 0) {
                             text.append(buffer, read);
-                            const std::string line = progress_line(text);
-                            if (line.empty()) continue;
-                            std::fprintf(box, "%s\n", line.c_str());
-                            std::fflush(box);
-                            if (line == "100") break;
+                            // Only what curl appended since the last look, so a previous run's 100 is not read again.
+                            const std::string line = progress_since(text, at);
+                            at = text.size();
+                            if (!line.empty()) {
+                                if (std::fprintf(box, "%s\n", line.c_str()) < 0) return;  // the box is gone
+                                std::fflush(box);
+                                if (line == "100") break;
+                            }
+                        }
+                        if (read == 0) {
+                            if (done.load()) break;
                             std::this_thread::sleep_for(std::chrono::milliseconds(250));
                         }
-                        std::fclose(log);
-                    });
-                }
+                    }
+                    std::fclose(log);
+                });
+            }
+#endif
+            try {
                 fetch_model(*entry, model_folder, log_path);
+            } catch (...) {
+                done.store(true);
+#if !defined(_WIN32)
                 if (box != nullptr) {
                     reader.join();
                     pclose(box);
                 }
-            } catch (const std::exception & failure) {
-                fail(failure.what());
+#endif
+                throw;
             }
+            done.store(true);
+#if !defined(_WIN32)
+            if (box != nullptr) {
+                reader.join();
+                pclose(box);
+            }
+#endif
         }
     }
 

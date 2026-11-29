@@ -43,7 +43,14 @@ std::string progress_line(const std::string & log_text) {
     return found;
 }
 
+std::string progress_since(const std::string & log_text, size_t from) {
+    if (from >= log_text.size()) return std::string();
+    return progress_line(log_text.substr(from));
+}
+
 bool progress_box_available() {
+    // A terminal start has a place to watch the log, so the box is for a start that has none.
+    if (isatty(STDIN_FILENO)) return false;
     const char * display = getenv("DISPLAY");
     return display != nullptr && *display != '\0' && command_in_path("zenity");
 }

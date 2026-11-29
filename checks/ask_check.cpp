@@ -11,6 +11,7 @@
 #include <string>
 
 #include "platform.h"
+#include "progress.h"
 
 namespace {
 
@@ -45,6 +46,9 @@ int main() {
     expect(!ask_question("fetch?"), "zenity's no is a no");
     // A start from a terminal keeps the terminal's question, so the stand-in is not asked at all: stdin is not a tty.
     expect(!ask_question("fetch?"), "a terminal start with no tty still asks the terminal, which says no");
+    // A terminal start with a display keeps the terminal too, so no box is offered. stdin here is not a tty, so the
+    // box is offered: the stand-in's folder is on PATH and DISPLAY is set.
+    expect(progress_box_available(), "a start without a terminal and with a display is offered a box");
     // No display: zenity cannot draw, so the terminal is asked, and there is none.
     unsetenv("DISPLAY");
     expect(!ask_question("fetch?"), "without a display the terminal is asked, and it says no");

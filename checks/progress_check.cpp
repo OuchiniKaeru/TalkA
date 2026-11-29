@@ -26,6 +26,8 @@ int main() {
     expect("one line", progress_line("  7% 1 MB\n"), "7");
     expect("nothing to show", progress_line("fetching\n"), "");
     expect("empty", progress_line(""), "");
+    expect("only the appended tail", progress_since("  10% 1 MB\n  20% 2 MB\n", 11), "20");
+    expect("nothing appended yet", progress_since("  10% 1 MB\n", 11), "");
     std::printf("progress check: %s\n", failures == 0 ? "every case holds" : "FAILURES");
     return failures == 0 ? 0 : 1;
 }

@@ -24,7 +24,7 @@ if(WIN32)
         src/fetch_win.cpp
         src/microphone.cpp
         src/models.cpp
-        src/progress.cpp
+        src/progress_win.cpp
         src/recognizer.cpp
         src/inject_win.cpp
         src/hotkey_win.cpp
@@ -104,7 +104,7 @@ target_include_directories(talka_progress_check PRIVATE src)
 
 # The question a desktop start asks, checked with a stand-in for zenity.
 if(UNIX AND NOT APPLE)
-    add_executable(talka_ask_check checks/ask_check.cpp src/platform_linux.cpp)
+    add_executable(talka_ask_check checks/ask_check.cpp src/platform_linux.cpp src/progress.cpp)
     target_include_directories(talka_ask_check PRIVATE src ${X11_INCLUDE_DIRS})
     target_link_libraries(talka_ask_check PRIVATE ${X11_LIBRARIES})
 endif()

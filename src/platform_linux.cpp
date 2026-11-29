@@ -10,6 +10,7 @@
 
 #include <langinfo.h>
 #include <limits.h>
+#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -50,6 +51,8 @@ int x_error(Display * display, XErrorEvent * event) {
 void platform_startup() {
     if (g_started) return;
     g_started = true;
+    // A box that is closed while it is written to must not take the app with it; the fetch goes on without it.
+    signal(SIGPIPE, SIG_IGN);
     // Several threads open their own display, so Xlib has to be told before the first call.
     XInitThreads();
     setlocale(LC_ALL, "");
