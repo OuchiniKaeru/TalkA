@@ -142,7 +142,9 @@ same file as it is written:
   absent means no dictionary. It is UTF-8 of two columns (`what was recognized,replacement`); a line starting with
   `#` and an empty line are skipped, and the first comma splits a line. A key read twice stands once, the later
   line's word for it. Before the text is typed, every match is replaced, the longest that stands at each place,
-  from the left, without reading a replacement again.
+  from the left, without reading a replacement again. A line with no comma and a line with nothing to replace are
+  skipped and said in `talka.log` with the line's number. The spaces around a field are part of it, and the
+  replacement may hold commas of its own.
 
 ### Checks
 
