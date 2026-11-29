@@ -16,6 +16,7 @@
 #include "log.h"
 
 #include "config.h"
+#include "dictionary.h"
 #include "fetch.h"
 #include "hotkey.h"
 #include "inject.h"
@@ -242,6 +243,11 @@ int main(int argc, char ** argv) {
         }
     }
 
+    // The replacements for what was recognized, read from the config's CSV when one is named. Without a name there
+    // is nothing to read, and a file that is not there is said once and left alone.
+    const Dictionary dictionary =
+            config.dictionary.empty() ? Dictionary() : Dictionary::load(resolve(folder, config.dictionary));
+
     try {
         if (args.mic_test >= 0) {
             Microphone microphone;
@@ -274,7 +280,9 @@ int main(int argc, char ** argv) {
             Recognizer recognizer(model, config.device);
             const std::string text = recognizer.transcribe(mono, wav.sample_rate);
             log("%s\n", text.c_str());
-            if (args.type && !text.empty()) type_text(text);
+            const std::string typed = dictionary.apply(text);
+            if (typed != text) log("dictionary: %s\n", typed.c_str());
+            if (args.type && !typed.empty()) type_text(typed);
             return 0;
         }
 
@@ -313,8 +321,10 @@ int main(int argc, char ** argv) {
                 // The window that had the cursor when the key went down, as well as the system lets it be had.
                 if (window != nullptr) set_foreground_window(window);
                 try {
-                    const std::string text = recognizer.transcribe(samples, rate);
-                    log("dictation: %s\n", text.c_str());
+                    const std::string raw = recognizer.transcribe(samples, rate);
+                    log("dictation: %s\n", raw.c_str());
+                    const std::string text = dictionary.apply(raw);
+                    if (text != raw) log("dictionary: %s\n", text.c_str());
                     if (!text.empty()) type_text(text);
                 } catch (const std::exception & failure) {
                     log("TalkA: %s\n", failure.what());
