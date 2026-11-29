@@ -127,7 +127,8 @@ same file as it is written:
   "key": "right-shift",
   "device": "auto",
   "min_seconds": 0.2,
-  "max_seconds": 30
+  "max_seconds": 30,
+  "dictionary": ""
 }
 ```
 
@@ -137,6 +138,11 @@ same file as it is written:
 - `min_seconds`: a hold shorter than this is dropped.
 - `max_seconds`: a hold longer than this is ended and transcribed, so a long dictation does not grow the model's
   memory without bound (the default model attends over the whole request).
+- `dictionary`: a CSV that replaces what was recognized, relative to the config's folder or absolute. Empty or
+  absent means no dictionary. It is UTF-8 of two columns (`what was recognized,replacement`); a line starting with
+  `#` and an empty line are skipped, and the first comma splits a line. A key read twice stands once, the later
+  line's word for it. Before the text is typed, every match is replaced, the longest that stands at each place,
+  from the left, without reading a replacement again.
 
 ### Checks
 
