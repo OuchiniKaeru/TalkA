@@ -25,3 +25,6 @@ CONERR$
 dist/
 TalkA-*.tar.gz
 TalkA-*.zip
+
+# The plan's scratch: a brief, a ledger and a review package for one change.
+.superpowers/

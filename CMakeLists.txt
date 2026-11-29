@@ -20,6 +20,7 @@ if(WIN32)
     add_executable(talka
         src/main.cpp
         src/config.cpp
+        src/dictionary.cpp
         src/fetch_win.cpp
         src/microphone.cpp
         src/models.cpp
@@ -49,6 +50,7 @@ else()
     add_executable(talka
         src/main.cpp
         src/config.cpp
+        src/dictionary.cpp
         src/fetch_linux.cpp
         src/microphone.cpp
         src/models.cpp
@@ -77,4 +79,12 @@ else()
     install(FILES "${CMAKE_SOURCE_DIR}/bin/libspeech.so.4" DESTINATION lib)
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/talka.desktop" DESTINATION share/applications)
     install(FILES assets/TalkA.png DESTINATION share/icons/hicolor/256x256/apps RENAME talka.png)
+endif()
+
+# The dictionary's own check: a CSV in, a text out, and what does not hold said on the exit code.
+add_executable(talka_dictionary_check checks/dictionary_check.cpp src/dictionary.cpp)
+target_include_directories(talka_dictionary_check PRIVATE src)
+if(MSVC)
+    # The Windows branch above made every executable a GUI one, which would hide this check's report.
+    target_link_options(talka_dictionary_check PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
 endif()
