@@ -4,11 +4,13 @@
 
 // The app's settings, read from the JSON file beside the executable.
 
-/** The model's file, the key that starts a dictation, the device the model runs on and the shortest hold transcribed. */
+/** The model's file, the key that starts a dictation, the device the model runs on, the CSV of replacements for what
+ * was recognized, and the shortest hold transcribed. */
 struct Config {
     std::string model = "models/parakeet-tdt_ctc-0.6B-ja-Q8_0.gguf";
     std::string key = "right-shift";
     std::string device = "auto";
+    std::string dictionary;
     double min_seconds = 0.2;
     double max_seconds = 30;
 };

@@ -88,3 +88,10 @@ if(MSVC)
     # The Windows branch above made every executable a GUI one, which would hide this check's report.
     target_link_options(talka_dictionary_check PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
 endif()
+
+# The config's own check: the keys it reads and what a missing one leaves behind.
+add_executable(talka_config_check checks/config_check.cpp src/config.cpp)
+target_include_directories(talka_config_check PRIVATE src)
+if(MSVC)
+    target_link_options(talka_config_check PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
+endif()

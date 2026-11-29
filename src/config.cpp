@@ -111,6 +111,7 @@ Config load_config(const std::string & path) {
         if (key == "model") config.model = value;
         else if (key == "key") config.key = value;
         else if (key == "device") config.device = value;
+        else if (key == "dictionary") config.dictionary = value;
         else if (key == "min_seconds") config.min_seconds = std::strtod(value.c_str(), nullptr);
         else if (key == "max_seconds") config.max_seconds = std::strtod(value.c_str(), nullptr);
         parser.space();
@@ -127,6 +128,7 @@ std::string default_config_text() {
            "  \"key\": \"right-shift\",\n"
            "  \"device\": \"auto\",\n"
            "  \"min_seconds\": 0.2,\n"
-           "  \"max_seconds\": 30\n"
+           "  \"max_seconds\": 30,\n"
+           "  \"dictionary\": \"\"\n"
            "}\n";
 }

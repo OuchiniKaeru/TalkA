@@ -3,5 +3,6 @@
   "key": "right-shift",
   "device": "auto",
   "min_seconds": 0.2,
-  "max_seconds": 30
+  "max_seconds": 30,
+  "dictionary": ""
 }
