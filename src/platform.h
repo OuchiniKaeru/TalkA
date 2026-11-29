@@ -24,5 +24,6 @@ void open_log(const std::string & directory);
 /** Says a failure to the user, in a box where there is one, besides the log and stderr. */
 void report_error(const std::string & message);
 
-/** Asks a yes-no question; false when there is no one to ask or the answer is no. */
+/** Asks a yes-no question; false when there is no one to ask or the answer is no. On Linux a start without a terminal
+ *  asks through a zenity box when there is a display and zenity to draw it. */
 bool ask_question(const std::string & question);

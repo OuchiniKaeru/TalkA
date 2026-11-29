@@ -10,6 +10,7 @@
 
 #include <langinfo.h>
 #include <limits.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "log.h"
@@ -17,6 +18,22 @@
 namespace {
 
 bool g_started = false;
+
+// Whether `name` is a program PATH can run: a desktop start has no shell to look it up with.
+bool command_in_path(const char * name) {
+    const char * path = getenv("PATH");
+    if (path == nullptr) return false;
+    const std::string list(path);
+    size_t at = 0;
+    while (at <= list.size()) {
+        const size_t end = list.find(':', at);
+        const std::string folder = list.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        if (!folder.empty() && access((folder + "/" + name).c_str(), X_OK) == 0) return true;
+        if (end == std::string::npos) break;
+        at = end + 1;
+    }
+    return false;
+}
 
 // An X call that fails, such as setting the focus of a window that went away, must not end the process: the default
 // handler would print and exit.
@@ -78,10 +95,26 @@ void report_error(const std::string & message) {
 }
 
 bool ask_question(const std::string & question) {
-    std::fprintf(stderr, "TalkA: %s [y/N] ", question.c_str());
-    std::fflush(stderr);
-    if (!isatty(STDIN_FILENO)) return false;
-    char line[64] = {};
-    if (std::fgets(line, sizeof line, stdin) == nullptr) return false;
-    return line[0] == 'y' || line[0] == 'Y';
+    // A start from a terminal asks it; one from a desktop has no terminal, so the question goes to a box.
+    if (isatty(STDIN_FILENO)) {
+        std::fprintf(stderr, "TalkA: %s [y/N] ", question.c_str());
+        std::fflush(stderr);
+        char line[64] = {};
+        if (std::fgets(line, sizeof line, stdin) == nullptr) return false;
+        return line[0] == 'y' || line[0] == 'Y';
+    }
+    const char * display = getenv("DISPLAY");
+    if (display == nullptr || *display == '\0') return false;
+    if (!command_in_path("zenity")) return false;
+    const pid_t pid = fork();
+    if (pid < 0) return false;
+    if (pid == 0) {
+        // The box is the parent's to read; a failure to draw is the child's to keep quiet about.
+        execlp("zenity", "zenity", "--question", "--text", question.c_str(), "--ok-label", "取得する", "--cancel-label",
+               "やめる", (char *) nullptr);
+        _exit(127);
+    }
+    int status = 0;
+    if (waitpid(pid, &status, 0) < 0) return false;
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }

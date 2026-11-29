@@ -95,3 +95,10 @@ target_include_directories(talka_config_check PRIVATE src)
 if(MSVC)
     target_link_options(talka_config_check PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
 endif()
+
+# The question a desktop start asks, checked with a stand-in for zenity.
+if(UNIX AND NOT APPLE)
+    add_executable(talka_ask_check checks/ask_check.cpp src/platform_linux.cpp)
+    target_include_directories(talka_ask_check PRIVATE src ${X11_INCLUDE_DIRS})
+    target_link_libraries(talka_ask_check PRIVATE ${X11_LIBRARIES})
+endif()
