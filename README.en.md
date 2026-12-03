@@ -67,6 +67,13 @@ A download interrupted leaves a `.part` file beside the model, which the next fe
 So a release archive is small: a ZIP of `talka.exe`, `speech.dll` and `talka.json` on Windows, a tar.gz of `talka`,
 `libspeech.so.4` and `talka.json` on Linux, with the model coming down on the first run.
 
+### Other models (manual download)
+
+Other GGUF models outside the `--fetch` catalog can also be placed in the `models/` folder and selected via `talka.json` or the system tray context menu:
+
+- [SOashi/parakeet-ultra-fastconformer-Q8_0.gguf](https://huggingface.co/SOashi/parakeet-ultra-fastconformer-Q8_0.gguf)
+- [SOashi/parakeet-tdt_ctc-0.6B-ja-dialogue-Q8_0.gguf](https://huggingface.co/SOashi/parakeet-tdt_ctc-0.6B-ja-dialogue-Q8_0.gguf)
+
 ## Build
 
 ```
@@ -79,7 +86,7 @@ cmake --build build --config Release
 ## Linux build
 
 Put `libspeech.so.4` and `libspeech.so` from a speech.cpp Linux release
-(`speech-<version>-linux-x64-cpu.zip`) into `bin/`. The needs are libx11, libxtst, libxi, libgio-2.0,
+(`speech-<version>-linux-x64-cpu.zip`) into `bin/`. The needs are libx11, libxtst, libxi, libxrandr, libxext, libgio-2.0,
 libgdk-pixbuf-2.0, OpenSSL, cmake and g++.
 
 ```
@@ -115,8 +122,9 @@ an install, put `talka.exe`, `speech.dll`, `talka.json` and the `models` folder 
 `cmake --install build --prefix ~/.local`.
 
 It sits in the tray with its icon, and writes `talka.log` beside itself. Hold **right Shift**, speak, release:
-the text is typed at the cursor. Right-click the icon for Quit. The tooltip shows the model, the device and the
-rate.
+the text is typed at the cursor. While the key is held, the active model name and a live waveform appear at the
+bottom-right of the focused monitor. Right-click the icon to switch among `.gguf` models in the models folder (saved to
+`talka.json`) or Quit. The tooltip shows the model, the device and the rate.
 
 The settings are in `talka.json` beside the executable, written the first time it runs. `talka.json.example` is the
 same file as it is written:

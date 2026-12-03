@@ -1,5 +1,7 @@
 #include "microphone.h"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include "miniaudio.h"
@@ -43,14 +45,34 @@ Microphone::~Microphone() {
 }
 
 void Microphone::captured(const float * samples, size_t n) {
+    if (samples == nullptr || n == 0) return;
     std::lock_guard<std::mutex> lock(mutex_);
     captured_.insert(captured_.end(), samples, samples + n);
+    const size_t window = std::max<size_t>(1, (size_t) rate_ / 40);
+    for (size_t i = 0; i < n; i++) {
+        const double s = (double) samples[i];
+        bucket_sum_sq_ += s * s;
+        bucket_count_++;
+        if (bucket_count_ >= window) {
+            const float rms = (float) std::sqrt(bucket_sum_sq_ / (double) bucket_count_);
+            const float db = 20.0f * std::log10(std::max(rms, 1e-5f));
+            const float norm = std::clamp((db + 55.0f) / 49.0f, 0.0f, 1.0f);
+            levels_[level_head_] = norm;
+            level_head_ = (level_head_ + 1) % kLevelCount;
+            bucket_sum_sq_ = 0.0;
+            bucket_count_ = 0;
+        }
+    }
     arrived_.notify_all();
 }
 
 void Microphone::clear() {
     std::lock_guard<std::mutex> lock(mutex_);
     captured_.clear();
+    levels_.fill(0.0f);
+    level_head_ = 0;
+    bucket_sum_sq_ = 0.0;
+    bucket_count_ = 0;
 }
 
 std::vector<float> Microphone::take(std::chrono::milliseconds wait) {
@@ -59,6 +81,17 @@ std::vector<float> Microphone::take(std::chrono::milliseconds wait) {
         std::unique_lock<std::mutex> lock(mutex_);
         arrived_.wait_for(lock, wait, [this] { return !captured_.empty(); });
         out.swap(captured_);
+    }
+    return out;
+}
+
+std::vector<float> Microphone::recent_levels(size_t count) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const size_t n = std::min(count, kLevelCount);
+    std::vector<float> out(n, 0.0f);
+    const size_t start = (level_head_ + kLevelCount - n) % kLevelCount;
+    for (size_t i = 0; i < n; i++) {
+        out[i] = levels_[(start + i) % kLevelCount];
     }
     return out;
 }

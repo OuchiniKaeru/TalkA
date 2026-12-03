@@ -18,5 +18,8 @@ struct Config {
 /** The config at `path`, or the defaults when the file is missing or holds no value for a key. */
 Config load_config(const std::string & path);
 
+/** Writes `config` as JSON to `path`; a failure throws std::runtime_error. */
+void save_config(const std::string & path, const Config & config);
+
 /** The text a missing config file is written with. */
 std::string default_config_text();

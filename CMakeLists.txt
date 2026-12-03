@@ -24,6 +24,7 @@ if(WIN32)
         src/fetch_win.cpp
         src/microphone.cpp
         src/models.cpp
+        src/overlay_win.cpp
         src/progress_win.cpp
         src/recognizer.cpp
         src/inject_win.cpp
@@ -34,7 +35,7 @@ if(WIN32)
         src/platform_win.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/talka.rc")
     target_include_directories(talka PRIVATE src bin)
-    target_link_libraries(talka PRIVATE "${CMAKE_SOURCE_DIR}/bin/speech.lib" bcrypt)
+    target_link_libraries(talka PRIVATE "${CMAKE_SOURCE_DIR}/bin/speech.lib" bcrypt gdiplus)
 
     # The engine's DLL belongs beside the executable, as a release of speech.cpp ships it.
     add_custom_command(TARGET talka POST_BUILD
@@ -43,7 +44,7 @@ else()
     # The engine's shared library, the X server for the key and the typing, and GLib's session bus for the tray.
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(ENGINE REQUIRED openssl)
-    pkg_check_modules(X11 REQUIRED x11 xtst xi)
+    pkg_check_modules(X11 REQUIRED x11 xtst xi xrandr xext)
     pkg_check_modules(GIO REQUIRED gio-2.0)
     pkg_check_modules(GDKPIXBUF REQUIRED gdk-pixbuf-2.0)
     find_package(Threads REQUIRED)
@@ -55,6 +56,7 @@ else()
         src/fetch_linux.cpp
         src/microphone.cpp
         src/models.cpp
+        src/overlay_linux.cpp
         src/progress.cpp
         src/recognizer.cpp
         src/inject_linux.cpp

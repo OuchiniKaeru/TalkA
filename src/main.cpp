@@ -1,12 +1,15 @@
 // TalkA: hold a key, speak, release, and the text is typed at the cursor of the window that has it.
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -22,6 +25,7 @@
 #include "inject.h"
 #include "microphone.h"
 #include "models.h"
+#include "overlay.h"
 #include "platform.h"
 #include "progress.h"
 #include "recognizer.h"
@@ -133,6 +137,71 @@ Arguments parse(int argc, char ** argv) {
 
 std::string base_tooltip(const Config & config) {
     return "TalkA: " + config.model + " (" + config.key + ")";
+}
+
+std::string ascii_lower(std::string s) {
+    for (char & c : s) {
+        c = (char) std::tolower(static_cast<unsigned char>(c));
+    }
+    return s;
+}
+
+std::string model_display_name(const std::string & path) {
+    const std::string filename = std::filesystem::u8path(path).filename().u8string();
+    if (filename.size() > 5 && ascii_lower(filename.substr(filename.size() - 5)) == ".gguf") {
+        return filename.substr(0, filename.size() - 5);
+    }
+    return filename;
+}
+
+std::string normalize_model_key(const std::string & path) {
+    std::error_code ec;
+    const std::filesystem::path raw = std::filesystem::u8path(path);
+    std::filesystem::path norm = std::filesystem::weakly_canonical(raw, ec);
+    if (ec) norm = raw.lexically_normal();
+    std::string text = norm.generic_u8string();
+#if defined(_WIN32)
+    text = ascii_lower(text);
+#endif
+    return text;
+}
+
+bool same_model_path(const std::string & a, const std::string & b) {
+    return normalize_model_key(a) == normalize_model_key(b);
+}
+
+std::string config_model_value(const std::string & base_folder, const std::string & full_path) {
+    std::error_code ec;
+    const std::filesystem::path rel =
+            std::filesystem::relative(std::filesystem::u8path(full_path), std::filesystem::u8path(base_folder), ec);
+    if (!ec && !rel.empty()) {
+        const std::string rel_str = rel.generic_u8string();
+        if (rel_str != ".." && rel_str.compare(0, 3, "../") != 0) {
+            return rel_str;
+        }
+    }
+    return std::filesystem::u8path(full_path).generic_u8string();
+}
+
+std::vector<std::string> scan_model_files(const std::string & folder) {
+    std::vector<std::string> paths;
+    std::error_code ec;
+    for (const auto & entry : std::filesystem::directory_iterator(std::filesystem::u8path(folder), ec)) {
+        if (ec) break;
+        std::error_code file_ec;
+        if (!entry.is_regular_file(file_ec)) continue;
+        const std::string ext = ascii_lower(entry.path().extension().u8string());
+        if (ext == ".gguf") {
+            paths.push_back(entry.path().u8string());
+        }
+    }
+    std::sort(paths.begin(), paths.end(), [](const std::string & a, const std::string & b) {
+        const std::string na = ascii_lower(std::filesystem::u8path(a).filename().u8string());
+        const std::string nb = ascii_lower(std::filesystem::u8path(b).filename().u8string());
+        if (na != nb) return na < nb;
+        return a < b;
+    });
+    return paths;
 }
 
 // The icon beside the executable, in the folders above it, or where an install puts it.
@@ -339,27 +408,135 @@ int main(int argc, char ** argv) {
             return 0;
         }
 
-        Tray tray(base_tooltip(config), find_icon(directory));
-        Recognizer recognizer(model, config.device);
-        Microphone microphone;
-        Hotkey hotkey(config.key);
-        Worker worker;
-        const std::string idle = "TalkA: " + recognizer.device_name() + ", " + std::to_string(recognizer.sample_rate()) +
-                                 " Hz (" + config.key + ")";
-        tray.set_text(idle);
+        std::mutex state_mutex;
+        Config current_config = config;
+        std::string current_model_path = model;
+        std::string current_model_name = model_display_name(model);
+        const std::string scan_folder = model_folder.empty() ? folder : model_folder;
+        std::string idle_tooltip = base_tooltip(config);
 
         std::mutex target_mutex;
         void * target = nullptr;
+        std::atomic<bool> recording{false};
+        std::atomic<bool> switching{false};
+        std::atomic<bool> model_ready{true};
         std::atomic<bool> finishing{false};
+
+        Tray tray(base_tooltip(config), find_icon(directory));
+        Microphone microphone;
+        Overlay overlay([&] { return microphone.recent_levels(Microphone::kLevelCount); });
+        std::unique_ptr<Recognizer> recognizer = std::make_unique<Recognizer>(model, config.device);
+        {
+            std::lock_guard<std::mutex> lock(state_mutex);
+            idle_tooltip = "TalkA: " + recognizer->device_name() + ", " + std::to_string(recognizer->sample_rate()) +
+                           " Hz (" + config.key + ")";
+        }
+        overlay.set_model_name(current_model_name);
+        tray.set_text(idle_tooltip);
+
+        Worker worker;
+        Hotkey hotkey(config.key);
+
+        tray.set_model_menu(
+            [&] {
+                const std::vector<std::string> files = scan_model_files(scan_folder);
+                std::string active_path;
+                {
+                    std::lock_guard<std::mutex> lock(state_mutex);
+                    active_path = current_model_path;
+                }
+                const bool can_switch = !switching.load() && !recording.load();
+                std::vector<ModelItem> items;
+                items.reserve(files.size());
+                for (const std::string & path : files) {
+                    ModelItem item;
+                    item.label = std::filesystem::u8path(path).filename().u8string();
+                    item.path = path;
+                    item.selected = same_model_path(path, active_path);
+                    item.enabled = can_switch;
+                    items.push_back(std::move(item));
+                }
+                return items;
+            },
+            [&](const std::string & new_path) {
+                if (switching.load() || recording.load()) return;
+                std::string prev_path;
+                std::string prev_name;
+                std::string prev_idle;
+                std::string device;
+                std::string key;
+                {
+                    std::lock_guard<std::mutex> lock(state_mutex);
+                    if (same_model_path(new_path, current_model_path)) return;
+                    prev_path = current_model_path;
+                    prev_name = current_model_name;
+                    prev_idle = idle_tooltip;
+                    device = current_config.device;
+                    key = current_config.key;
+                }
+                if (switching.exchange(true)) return;
+                const std::string next_name = model_display_name(new_path);
+                tray.set_text("TalkA: loading " + next_name + "...");
+                worker.post([&, new_path, prev_path, prev_name, prev_idle, device, key, next_name] {
+                    recognizer.reset();
+                    try {
+                        auto next = std::make_unique<Recognizer>(new_path, device);
+                        recognizer = std::move(next);
+                        model_ready = true;
+                        const std::string next_idle = "TalkA: " + recognizer->device_name() + ", " +
+                                                      std::to_string(recognizer->sample_rate()) + " Hz (" + key + ")";
+                        Config to_save;
+                        {
+                            std::lock_guard<std::mutex> lock(state_mutex);
+                            current_model_path = new_path;
+                            current_model_name = next_name;
+                            idle_tooltip = next_idle;
+                            current_config.model = config_model_value(folder, new_path);
+                            to_save = current_config;
+                        }
+                        overlay.set_model_name(next_name);
+                        tray.set_text(next_idle);
+                        try {
+                            save_config(config_path, to_save);
+                        } catch (const std::exception & save_error) {
+                            log("TalkA: %s\n", save_error.what());
+                        }
+                        log("model: switched to %s\n", new_path.c_str());
+                        switching = false;
+                    } catch (const std::exception & failure) {
+                        log("TalkA: cannot switch to %s: %s\n", new_path.c_str(), failure.what());
+                        try {
+                            recognizer = std::make_unique<Recognizer>(prev_path, device);
+                            model_ready = true;
+                            overlay.set_model_name(prev_name);
+                            tray.set_text(prev_idle);
+                        } catch (const std::exception & rollback_error) {
+                            recognizer.reset();
+                            model_ready = false;
+                            tray.set_text("TalkA: no model loaded (" + key + ")");
+                            log("TalkA: fallback reload failed: %s\n", rollback_error.what());
+                        }
+                        switching = false;
+                        report_error("Cannot load model:\n" + new_path + "\n\n" + failure.what());
+                    }
+                });
+            });
 
         // The release's work, which the key's thread only starts: what the microphone heard is recognized and
         // typed where the key was pressed, on a thread of its own, so the watch keeps watching.
         const auto finish = [&] {
+            if (!recording.exchange(false)) return;
             if (finishing.exchange(true)) return;
+            overlay.hide();
             const std::vector<float> samples = microphone.take(std::chrono::milliseconds(20));
             log("dictation: the key is up, %zu samples\n", samples.size());
             const size_t least = (size_t) (config.min_seconds * microphone.rate());
             if (samples.size() < least) {
+                std::string idle;
+                {
+                    std::lock_guard<std::mutex> lock(state_mutex);
+                    idle = idle_tooltip;
+                }
                 tray.set_text(idle);
                 finishing = false;
                 return;
@@ -374,40 +551,58 @@ int main(int argc, char ** argv) {
                 // The window that had the cursor when the key went down, as well as the system lets it be had.
                 if (window != nullptr) set_foreground_window(window);
                 try {
-                    const std::string raw = recognizer.transcribe(samples, rate);
-                    log("dictation: %s\n", raw.c_str());
-                    const std::string text = dictionary.apply(raw);
-                    if (text != raw) log("dictionary: %s\n", text.c_str());
-                    if (!text.empty()) type_text(text);
+                    if (recognizer != nullptr) {
+                        const std::string raw = recognizer->transcribe(samples, rate);
+                        log("dictation: %s\n", raw.c_str());
+                        const std::string text = dictionary.apply(raw);
+                        if (text != raw) log("dictionary: %s\n", text.c_str());
+                        if (!text.empty()) type_text(text);
+                    }
                 } catch (const std::exception & failure) {
                     log("TalkA: %s\n", failure.what());
                 }
-                tray.set_text(idle);
+                if (!switching.load()) {
+                    std::string idle;
+                    {
+                        std::lock_guard<std::mutex> lock(state_mutex);
+                        idle = idle_tooltip;
+                    }
+                    tray.set_text(idle);
+                }
                 finishing = false;
             });
         };
 
         if (!hotkey.start(
                 [&] {
+                    if (switching.load() || !model_ready.load()) {
+                        log("dictation: ignored while model is not ready\n");
+                        return;
+                    }
                     log("dictation: the key is down\n");
                     finishing = false;
+                    recording = true;
                     microphone.clear();
+                    void * fg = foreground_window();
                     {
                         std::lock_guard<std::mutex> lock(target_mutex);
-                        target = foreground_window();
+                        target = fg;
                     }
+                    overlay.show(fg);
                     tray.set_text("TalkA: recording (" + config.key + ")");
                     // A parakeet model attends over the whole request, so a hold longer than this is ended here
                     // rather than growing the memory with its square.
                     tray.start_timer((unsigned) (config.max_seconds * 1000), finish);
                 },
                 [&] {
+                    if (!recording.load()) return;
                     tray.stop_timer();
                     finish();
                 })) {
             fail("cannot watch the key " + config.key + "; another app may hold it");
         }
         tray.run();
+        overlay.hide();
         hotkey.stop();
         return 0;
     } catch (const std::exception & failure) {

@@ -29,6 +29,9 @@ struct TrayState {
     guint registration = 0;
     guint timer = 0;
     std::function<void()> on_expire;
+    std::mutex menu_mutex;
+    std::function<std::vector<ModelItem>()> model_provider;
+    std::function<void(const std::string &)> on_model_select;
 };
 
 namespace {
@@ -153,47 +156,233 @@ void set_title(TrayState * self, const std::string & title) {
     emit_signal(self->connection, "NewToolTip");
 }
 
+struct MenuRow {
+    std::string label;
+    std::string path;
+    bool separator = false;
+    bool quit = false;
+    bool selected = false;
+    bool enabled = true;
+    int y = 0;
+    int h = 0;
+};
+
+std::string trim_menu_label(XFontSet fontset, const std::string & text, int max_width) {
+    if (fontset == nullptr || text.empty()) return text;
+    XRectangle ink = {}, logical = {};
+    Xutf8TextExtents(fontset, text.c_str(), (int) text.size(), &ink, &logical);
+    if (logical.width <= max_width) return text;
+    const std::string ellipsis = "...";
+    std::vector<size_t> boundaries;
+    for (size_t i = 0; i < text.size(); i++) {
+        if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80) boundaries.push_back(i);
+    }
+    for (size_t idx = boundaries.size(); idx > 0; idx--) {
+        const std::string candidate = text.substr(0, boundaries[idx - 1]) + ellipsis;
+        Xutf8TextExtents(fontset, candidate.c_str(), (int) candidate.size(), &ink, &logical);
+        if (logical.width <= max_width) return candidate;
+    }
+    return ellipsis;
+}
+
+void draw_menu(Display * display, Window menu, int screen, XFontSet fontset, const std::vector<MenuRow> & rows,
+               int width, int height, int hovered, unsigned long bg_pixel, unsigned long border_pixel,
+               unsigned long text_pixel, unsigned long muted_pixel, unsigned long hover_pixel,
+               unsigned long hover_text_pixel, unsigned long sep_pixel) {
+    GC gc = DefaultGC(display, screen);
+    XSetForeground(display, gc, bg_pixel);
+    XFillRectangle(display, menu, gc, 0, 0, (unsigned) width, (unsigned) height);
+
+    for (size_t i = 0; i < rows.size(); i++) {
+        const MenuRow & row = rows[i];
+        if (row.separator) {
+            const int sy = row.y + row.h / 2;
+            XSetForeground(display, gc, sep_pixel);
+            XDrawLine(display, menu, gc, 8, sy, width - 9, sy);
+            continue;
+        }
+        const bool is_hovered = (int) i == hovered && row.enabled;
+        if (is_hovered) {
+            XSetForeground(display, gc, hover_pixel);
+            XFillRectangle(display, menu, gc, 2, row.y, (unsigned) (width - 4), (unsigned) row.h);
+        }
+
+        const unsigned long fg = !row.enabled ? muted_pixel : (is_hovered ? hover_text_pixel : text_pixel);
+        XSetForeground(display, gc, fg);
+
+        if (row.selected) {
+            const int cx = 10;
+            const int cy = row.y + row.h / 2;
+            XPoint check[3] = {
+                {(short) cx, (short) (cy)},
+                {(short) (cx + 3), (short) (cy + 4)},
+                {(short) (cx + 9), (short) (cy - 4)},
+            };
+            XDrawLines(display, menu, gc, check, 3, CoordModeOrigin);
+        }
+
+        if (fontset != nullptr && !row.label.empty()) {
+            const int text_x = 26;
+            const int max_w = std::max(40, width - text_x - 12);
+            const std::string label = trim_menu_label(fontset, row.label, max_w);
+            XRectangle ink = {}, logical = {};
+            Xutf8TextExtents(fontset, label.c_str(), (int) label.size(), &ink, &logical);
+            const int text_y = row.y + (row.h - (int) logical.height) / 2 - logical.y;
+            Xutf8DrawString(display, menu, fontset, gc, text_x, text_y, label.c_str(), (int) label.size());
+        }
+    }
+
+    XSetForeground(display, gc, border_pixel);
+    XDrawRectangle(display, menu, gc, 0, 0, (unsigned) width - 1, (unsigned) height - 1);
+}
+
 void show_menu(TrayState * self, int x, int y) {
+    std::function<std::vector<ModelItem>()> provider;
+    std::function<void(const std::string &)> on_select;
+    {
+        std::lock_guard<std::mutex> lock(self->menu_mutex);
+        provider = self->model_provider;
+        on_select = self->on_model_select;
+    }
+
+    std::vector<ModelItem> items = provider ? provider() : std::vector<ModelItem>{};
+
     Display * display = XOpenDisplay(nullptr);
     if (display == nullptr) return;
     XSetErrorHandler([](Display *, XErrorEvent *) { return 0; });
     const int screen = DefaultScreen(display);
     const Window root = RootWindow(display, screen);
-    XFontStruct * font = XLoadQueryFont(display, "fixed");
-    const int width = 120, height = 36;
+    const Colormap cmap = DefaultColormap(display, screen);
+
+    auto alloc_color = [&](const char * spec, unsigned long fallback) -> unsigned long {
+        XColor col = {}, exact = {};
+        if (XAllocNamedColor(display, cmap, spec, &col, &exact) != 0) return col.pixel;
+        return fallback;
+    };
+    const unsigned long bg_pixel = alloc_color("#24242b", WhitePixel(display, screen));
+    const unsigned long border_pixel = alloc_color("#4a4a55", BlackPixel(display, screen));
+    const unsigned long text_pixel = alloc_color("#f4f4f5", BlackPixel(display, screen));
+    const unsigned long muted_pixel = alloc_color("#7c7c88", BlackPixel(display, screen));
+    const unsigned long hover_pixel = alloc_color("#2563eb", BlackPixel(display, screen));
+    const unsigned long hover_text_pixel = alloc_color("#ffffff", WhitePixel(display, screen));
+    const unsigned long sep_pixel = alloc_color("#3c3c46", BlackPixel(display, screen));
+
+    char ** missing = nullptr;
+    int missing_count = 0;
+    char * def_string = nullptr;
+    XFontSet fontset = XCreateFontSet(display, "-*-*-medium-r-*-*-13-*-*-*-*-*-*-*,*", &missing, &missing_count, &def_string);
+    if (missing != nullptr) XFreeStringList(missing);
+    if (fontset == nullptr) {
+        fontset = XCreateFontSet(display, "fixed,*", &missing, &missing_count, &def_string);
+        if (missing != nullptr) XFreeStringList(missing);
+    }
+
+    std::vector<MenuRow> rows;
+    if (items.empty()) {
+        rows.push_back({"(No models found)", "", false, false, false, false, 0, 0});
+    } else {
+        for (const ModelItem & item : items) {
+            rows.push_back({item.label, item.path, false, false, item.selected, item.enabled, 0, 0});
+        }
+    }
+    rows.push_back({"", "", true, false, false, false, 0, 0});
+    rows.push_back({"Quit", "", false, true, false, true, 0, 0});
+
+    int max_text_w = 0;
+    if (fontset != nullptr) {
+        for (const MenuRow & row : rows) {
+            if (row.separator || row.label.empty()) continue;
+            XRectangle ink = {}, logical = {};
+            Xutf8TextExtents(fontset, row.label.c_str(), (int) row.label.size(), &ink, &logical);
+            max_text_w = std::max(max_text_w, (int) logical.width);
+        }
+    }
+
+    const int pad_y = 4;
+    const int row_h = 28;
+    const int sep_h = 9;
+    int cur_y = pad_y;
+    for (MenuRow & row : rows) {
+        row.y = cur_y;
+        row.h = row.separator ? sep_h : row_h;
+        cur_y += row.h;
+    }
+    const int width = std::clamp(max_text_w + 42, 220, 480);
+    const int height = cur_y + pad_y;
+
+    const int screen_w = DisplayWidth(display, screen);
+    const int screen_h = DisplayHeight(display, screen);
+    int mx = x;
+    int my = y;
+    if (mx + width > screen_w) mx = std::max(0, screen_w - width);
+    if (my + height > screen_h) my = std::max(0, y - height);
+    if (my + height > screen_h) my = std::max(0, screen_h - height);
+
     XSetWindowAttributes attributes = {};
     attributes.override_redirect = True;
-    attributes.background_pixel = WhitePixel(display, screen);
-    attributes.border_pixel = BlackPixel(display, screen);
-    attributes.event_mask = ExposureMask | ButtonPressMask | ButtonReleaseMask | KeyPressMask;
-    const Window menu = XCreateWindow(display, root, x, y, (unsigned) width, (unsigned) height, 1, CopyFromParent,
+    attributes.background_pixel = bg_pixel;
+    attributes.border_pixel = border_pixel;
+    attributes.event_mask = ExposureMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | KeyPressMask;
+    const Window menu = XCreateWindow(display, root, mx, my, (unsigned) width, (unsigned) height, 1, CopyFromParent,
                                       InputOutput, CopyFromParent,
                                       CWOverrideRedirect | CWBackPixel | CWBorderPixel | CWEventMask, &attributes);
     XMapRaised(display, menu);
     XSetInputFocus(display, menu, RevertToPointerRoot, CurrentTime);
-    XGrabPointer(display, menu, False, ButtonPressMask | ButtonReleaseMask, GrabModeAsync, GrabModeAsync, None, None,
-                 CurrentTime);
+    XGrabPointer(display, menu, False, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                 GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
     XFlush(display);
+
+    int hovered = -1;
     bool quit = false;
+    std::string chosen_path;
+    auto find_row = [&](int px, int py) -> int {
+        if (px < 0 || px >= width || py < 0 || py >= height) return -1;
+        for (size_t i = 0; i < rows.size(); i++) {
+            if (!rows[i].separator && py >= rows[i].y && py < rows[i].y + rows[i].h) return (int) i;
+        }
+        return -1;
+    };
+
     while (true) {
         XEvent event;
         XNextEvent(display, &event);
         if (event.type == Expose) {
-            XDrawRectangle(display, menu, DefaultGC(display, screen), 0, 0, (unsigned) width - 1, (unsigned) height - 1);
-            if (font != nullptr) XDrawString(display, menu, DefaultGC(display, screen), 8, height / 2 + 4, "Quit", 4);
+            draw_menu(display, menu, screen, fontset, rows, width, height, hovered, bg_pixel, border_pixel,
+                      text_pixel, muted_pixel, hover_pixel, hover_text_pixel, sep_pixel);
+        } else if (event.type == MotionNotify) {
+            const int next = find_row(event.xmotion.x, event.xmotion.y);
+            if (next != hovered) {
+                hovered = next;
+                draw_menu(display, menu, screen, fontset, rows, width, height, hovered, bg_pixel, border_pixel,
+                          text_pixel, muted_pixel, hover_pixel, hover_text_pixel, sep_pixel);
+            }
+        } else if (event.type == ButtonPress) {
+            if (event.xbutton.x < 0 || event.xbutton.x >= width || event.xbutton.y < 0 || event.xbutton.y >= height) {
+                break;
+            }
         } else if (event.type == ButtonRelease) {
-            quit = event.xbutton.x >= 0 && event.xbutton.x < width && event.xbutton.y >= 0 && event.xbutton.y < height;
+            const int idx = find_row(event.xbutton.x, event.xbutton.y);
+            if (idx >= 0 && rows[(size_t) idx].enabled) {
+                if (rows[(size_t) idx].quit) quit = true;
+                else chosen_path = rows[(size_t) idx].path;
+            }
             break;
         } else if (event.type == KeyPress) {
             if (XLookupKeysym(&event.xkey, 0) == XK_Escape) break;
         }
     }
+
     XUngrabPointer(display, CurrentTime);
     XDestroyWindow(display, menu);
     XSync(display, False);
-    if (font != nullptr) XFreeFont(display, font);
+    if (fontset != nullptr) XFreeFontSet(display, fontset);
     XCloseDisplay(display);
-    if (quit) g_main_loop_quit(self->loop);
+
+    if (quit) {
+        g_main_loop_quit(self->loop);
+    } else if (!chosen_path.empty() && on_select) {
+        on_select(chosen_path);
+    }
 }
 
 gboolean on_timer(gpointer data) {
@@ -350,6 +539,13 @@ Tray::~Tray() {
     if (state_->loop != nullptr) g_main_loop_unref(state_->loop);
     if (state_->connection != nullptr) g_object_unref(state_->connection);
     if (state_->icon != nullptr) g_object_unref(state_->icon);
+}
+
+void Tray::set_model_menu(std::function<std::vector<ModelItem>()> provider,
+                          std::function<void(const std::string & path)> on_select) {
+    std::lock_guard<std::mutex> lock(state_->menu_mutex);
+    state_->model_provider = std::move(provider);
+    state_->on_model_select = std::move(on_select);
 }
 
 void Tray::set_text(const std::string & text) {

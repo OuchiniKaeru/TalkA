@@ -39,6 +39,29 @@ int main() {
     expect("an empty key stays empty", load_config(hold("empty", "{\"dictionary\": \"\"}")).dictionary, "");
     expect("the written config names it",
            default_config_text().find("\"dictionary\"") == std::string::npos ? "absent" : "present", "present");
+    {
+        Config saved;
+        saved.model = "models/音声 \"テスト\"\\m.gguf";
+        saved.key = "f8";
+        saved.device = "cpu";
+        saved.dictionary = "dict.csv";
+        saved.min_seconds = 0.5;
+        saved.max_seconds = 45;
+        const std::filesystem::path save_path =
+                std::filesystem::temp_directory_path() / "talka-config-roundtrip.json";
+        save_config(save_path.u8string(), saved);
+        const Config loaded = load_config(save_path.u8string());
+        expect("roundtrip model", loaded.model, saved.model);
+        expect("roundtrip key", loaded.key, saved.key);
+        expect("roundtrip device", loaded.device, saved.device);
+        expect("roundtrip dictionary", loaded.dictionary, saved.dictionary);
+        if (loaded.min_seconds != saved.min_seconds || loaded.max_seconds != saved.max_seconds) {
+            std::printf("FAIL roundtrip numbers: got %.3f/%.3f\n", loaded.min_seconds, loaded.max_seconds);
+            failures++;
+        }
+        std::error_code ec;
+        std::filesystem::remove(save_path, ec);
+    }
     std::printf("config check: %s\n", failures == 0 ? "every case holds" : "FAILURES");
     return failures == 0 ? 0 : 1;
 }

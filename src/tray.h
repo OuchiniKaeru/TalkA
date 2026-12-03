@@ -3,10 +3,19 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
-// The tray icon, the app's only window: a tooltip with the model and the key, and a Quit menu.
+// The tray icon, the app's only window: a tooltip with the model and the key, a model switcher, and a Quit menu.
 
 struct TrayState;  // the platform's own state, defined by the file that builds for it
+
+/** One entry in the tray's model submenu. */
+struct ModelItem {
+    std::string label;
+    std::string path;
+    bool selected = false;
+    bool enabled = true;
+};
 
 /** A hidden window holding the tray icon; run() is the app's main loop. */
 class Tray {
@@ -16,6 +25,10 @@ public:
     ~Tray();
     Tray(const Tray &) = delete;
     Tray & operator=(const Tray &) = delete;
+
+    /** Registers the model list provider and selection handler for the right-click menu. */
+    void set_model_menu(std::function<std::vector<ModelItem>()> provider,
+                        std::function<void(const std::string & path)> on_select);
 
     /** Changes the tooltip; it may be called from any thread. */
     void set_text(const std::string & text);

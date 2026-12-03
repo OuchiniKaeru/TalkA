@@ -1,9 +1,13 @@
 #include "config.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <locale>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 
 namespace {
@@ -120,6 +124,78 @@ Config load_config(const std::string & path) {
         break;
     }
     return config;
+}
+
+namespace {
+
+std::string escape_json(const std::string & value) {
+    std::string out;
+    out.reserve(value.size() + 8);
+    for (const unsigned char c : value) {
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    char buf[7];
+                    std::snprintf(buf, sizeof buf, "\\u%04x", (unsigned) c);
+                    out += buf;
+                } else {
+                    out += (char) c;
+                }
+        }
+    }
+    return out;
+}
+
+std::string format_number(double value) {
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << value;
+    return out.str();
+}
+
+}  // namespace
+
+void save_config(const std::string & path, const Config & config) {
+    const std::filesystem::path target = std::filesystem::u8path(path);
+    const std::filesystem::path temp = std::filesystem::u8path(path + ".tmp");
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        if (!out) throw std::runtime_error("cannot open " + path + " for writing");
+        out << "{\n"
+            << "  \"model\": \"" << escape_json(config.model) << "\",\n"
+            << "  \"key\": \"" << escape_json(config.key) << "\",\n"
+            << "  \"device\": \"" << escape_json(config.device) << "\",\n"
+            << "  \"min_seconds\": " << format_number(config.min_seconds) << ",\n"
+            << "  \"max_seconds\": " << format_number(config.max_seconds) << ",\n"
+            << "  \"dictionary\": \"" << escape_json(config.dictionary) << "\"\n"
+            << "}\n";
+        out.flush();
+        if (!out) {
+            std::error_code ignored;
+            std::filesystem::remove(temp, ignored);
+            throw std::runtime_error("cannot write " + path);
+        }
+    }
+    std::error_code error;
+    std::filesystem::rename(temp, target, error);
+    if (error) {
+        std::error_code rm_error;
+        std::filesystem::remove(target, rm_error);
+        error.clear();
+        std::filesystem::rename(temp, target, error);
+        if (error) {
+            std::error_code ignored;
+            std::filesystem::remove(temp, ignored);
+            throw std::runtime_error("cannot save " + path + ": " + error.message());
+        }
+    }
 }
 
 std::string default_config_text() {

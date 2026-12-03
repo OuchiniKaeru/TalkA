@@ -66,6 +66,13 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 そのためリリースのアーカイブは小さくできます。Windows は `talka.exe`、`speech.dll`、`talka.json` のZIP、
 Linux は `talka`、`libspeech.so.4`、`talka.json` のtar.gz だけで、モデルは初回起動時にダウンロードされます。
 
+### その他のモデル（手動配置）
+
+`--fetch` カタログ以外の GGUF モデルも、`models/` フォルダに配置すれば `talka.json` での指定やタスクトレイの右クリックメニューから切り替えて使用できます。
+
+- [SOashi/parakeet-ultra-fastconformer-Q8_0.gguf](https://huggingface.co/SOashi/parakeet-ultra-fastconformer-Q8_0.gguf)
+- [SOashi/parakeet-tdt_ctc-0.6B-ja-dialogue-Q8_0.gguf](https://huggingface.co/SOashi/parakeet-tdt_ctc-0.6B-ja-dialogue-Q8_0.gguf)
+
 ## ビルド
 
 ```
@@ -78,7 +85,7 @@ cmake --build build --config Release
 ## Linux ビルド
 
 speech.cpp の Linux リリース（`speech-<version>-linux-x64-cpu.zip`）から `libspeech.so.4` と `libspeech.so` を
-`bin/` に置きます。必要なものは libx11、libxtst、libxi、libgio-2.0、libgdk-pixbuf-2.0、OpenSSL、cmake、g++ です。
+`bin/` に置きます。必要なものは libx11、libxtst、libxi、libxrandr、libxext、libgio-2.0、libgdk-pixbuf-2.0、OpenSSL、cmake、g++ です。
 
 ```
 cmake -B build
@@ -115,8 +122,9 @@ build/talka
 `cmake --install build --prefix ~/.local` を参照。
 
 トレイにアイコンと共に常駐し、自身の隣に `talka.log` を書きます。**右Shift** を押して話し、離すと文字が
-カーソル位置に入力されます。アイコンを右クリックすると Quit があります。ツールチップにはモデル、デバイス、
-サンプルレートが表示されます。
+カーソル位置に入力されます。キーを押している間は現在フォーカスがあるモニタの右下にモデル名と音声波形が
+表示されます。アイコンを右クリックするとモデルフォルダ内の `.gguf` モデル一覧からモデルの切り替えと Quit が
+選べます（切り替えは `talka.json` に保存されます）。ツールチップにはモデル、デバイス、サンプルレートが表示されます。
 
 ## 設定
 
