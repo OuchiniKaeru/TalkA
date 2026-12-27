@@ -6,6 +6,17 @@
 namespace {
 
 const std::vector<Fetchable> kModels = {
+    {"haas-ja-v1.5", "q8_0", "sakasegawa/Haas-ja-v1.5-GGUF", "ddee7137f2df76c246607664c136d2a29aba30a2",
+     "Haas-629M-ja-v1.5-Q8_0.gguf", "33e969d6609e7f511b2bdadbbe32630ce86ec68f179c9d8ee51639d07aea294b", 683840800},
+    {"haas-ja-v1.5", "f16", "sakasegawa/Haas-ja-v1.5-GGUF", "ddee7137f2df76c246607664c136d2a29aba30a2",
+     "Haas-629M-ja-v1.5-F16.gguf", "e3adf01d1a4619926c7c6c05f0dcee2d8eed9019a18b732becb9033784c33661", 1260588160},
+    {"haas-ja-v1.5", "q6_k", "sakasegawa/Haas-ja-v1.5-GGUF", "ddee7137f2df76c246607664c136d2a29aba30a2",
+     "Haas-629M-ja-v1.5-Q6_K.gguf", "46d3563d5903d2fde20454fd3d61c630a9a45c5e682636fd55738da96c2dfca2", 536358176},
+    {"haas-ja-v1.5", "q5_k", "sakasegawa/Haas-ja-v1.5-GGUF", "ddee7137f2df76c246607664c136d2a29aba30a2",
+     "Haas-629M-ja-v1.5-Q5_K.gguf", "dcf8e22a351ea156bb48109c22c36e8f1b8c35c5669c5a3841679286b47e457d", 455480608},
+    {"haas-ja-v1.5", "q4_k", "sakasegawa/Haas-ja-v1.5-GGUF", "ddee7137f2df76c246607664c136d2a29aba30a2",
+     "Haas-629M-ja-v1.5-Q4_K.gguf", "7b3070e07c37450d1d66a9bf90d7edb7d753e653aa2f40038f57bb9fed594daf", 379360544},
+
     {"qwen3-asr-0.6b", "q8_0", "sakasegawa/Qwen3-ASR-0.6B-GGUF", "ee78f8709547f39bea3b924a16c72403826cac92",
      "Qwen3-ASR-0.6B-Q8_0.gguf", "416e10c15b4a3d9002bd337d18fc450233fdf68502b6e10d1379d2789838afd0", 841502336},
     {"qwen3-asr-0.6b", "q6_k", "sakasegawa/Qwen3-ASR-0.6B-GGUF", "ee78f8709547f39bea3b924a16c72403826cac92",

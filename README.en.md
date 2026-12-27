@@ -19,7 +19,7 @@ dictation tool for Windows and Linux, built on [speech.cpp](https://github.com/n
 ## What it needs
 
 - Windows 10 or 11, x64, or Linux (X11, x64).
-- The engine of a speech.cpp release, in `bin/`. On Windows `speech.dll`, `speech.lib` and `speech.h`
+- The engine of a speech.cpp release, in `bin/`. On Windows `speech.dll`, `ggml*.dll`, `speech.lib` and `speech.h`
   (`speech-<version>-windows-x64-vulkan.zip` from the releases page); on Linux `libspeech.so.4` and `libspeech.so`
   (`speech-<version>-linux-x64-cpu.zip`).
 - One recognition model, which is not in the archive; see [Models](#models).
@@ -39,12 +39,14 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 
 | model | default | q8_0 | f16 | q6_k | q5_k | q4_k |
 |---|---|---|---|---|---|---|
+| `haas-ja-v1.5` | q8_0 | 684 MB | 1.26 GB | 536 MB | 455 MB | 379 MB |
 | `parakeet-tdt_ctc-0.6b-ja` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
 | `reazonspeech-v2` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
 | `qwen3-asr-0.6b` | q8_0 | 842 MB | — | 681 MB | 594 MB | 511 MB |
 
-The three are the Japanese-capable recognition models of the catalog. The file `--fetch` writes is named:
+The four are the Japanese-capable recognition models of the catalog. The file `--fetch` writes is named:
 
+- `haas-ja-v1.5`: `Haas-629M-ja-v1.5-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `F16`, `Q6_K`, `Q5_K`, `Q4_K` (requires `speech.cpp` 0.20.0 or later)
 - `parakeet-tdt_ctc-0.6b-ja`: `parakeet-tdt_ctc-0.6B-ja-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `F16`, `Q6_K`, `Q5_K`, `Q4_K`
 - `reazonspeech-v2`: `reazonspeech-nemo-619M-v2-<TYPE>.gguf`, the same five types
 - `qwen3-asr-0.6b`: `Qwen3-ASR-0.6B-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `Q6_K`, `Q5_K`, `Q4_K`
@@ -64,7 +66,7 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 A download interrupted leaves a `.part` file beside the model, which the next fetch resumes. The progress goes to
 `talka-download.log` beside the executable, which can be read while it runs.
 
-So a release archive is small: a ZIP of `talka.exe`, `speech.dll` and `talka.json` on Windows, a tar.gz of `talka`,
+So a release archive is small: a ZIP of `talka.exe`, `speech.dll`, `ggml*.dll` and `talka.json` on Windows, a tar.gz of `talka`,
 `libspeech.so.4` and `talka.json` on Linux, with the model coming down on the first run.
 
 ### Other models (manual download)
@@ -81,7 +83,7 @@ cmake -B build
 cmake --build build --config Release
 ```
 
-`build\Release\talka.exe` and the `speech.dll` beside it are the app.
+`build\Release\talka.exe` and the `speech.dll` and `ggml*.dll` beside it are the app.
 
 ## Linux build
 
@@ -117,7 +119,7 @@ build/talka
 
 Double-clicking the built executable (Windows) or running `build/talka` (Linux) is enough: the config is looked for
 beside the executable and then in the folders above it, so the one that stands with the `models` folder is found. For
-an install, put `talka.exe`, `speech.dll`, `talka.json` and the `models` folder (Windows) or `talka`,
+an install, put `talka.exe`, `speech.dll`, `ggml*.dll`, `talka.json` and the `models` folder (Windows) or `talka`,
 `libspeech.so.4`, `talka.json` and the `models` folder (Linux) in one folder. For the Linux launcher and icon, see
 `cmake --install build --prefix ~/.local`.
 

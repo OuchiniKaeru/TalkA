@@ -3,6 +3,7 @@
 bin/speech.dll
 bin/speech.exe
 bin/speech.lib
+bin/ggml*.dll
 
 # The engine's Linux shared library, fetched from a speech.cpp release the same way.
 bin/libspeech.so

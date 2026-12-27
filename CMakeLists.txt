@@ -37,9 +37,10 @@ if(WIN32)
     target_include_directories(talka PRIVATE src bin)
     target_link_libraries(talka PRIVATE "${CMAKE_SOURCE_DIR}/bin/speech.lib" bcrypt gdiplus)
 
-    # The engine's DLL belongs beside the executable, as a release of speech.cpp ships it.
+    # The engine's DLLs belong beside the executable, as a release of speech.cpp ships them.
+    file(GLOB TALKA_ENGINE_DLLS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/bin/*.dll")
     add_custom_command(TARGET talka POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/speech.dll" "$<TARGET_FILE_DIR:talka>")
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TALKA_ENGINE_DLLS} "$<TARGET_FILE_DIR:talka>")
 else()
     # The engine's shared library, the X server for the key and the typing, and GLib's session bus for the tray.
     find_package(PkgConfig REQUIRED)

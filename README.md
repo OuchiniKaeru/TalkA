@@ -19,7 +19,7 @@
 ## 必要なもの
 
 - Windows 10 または 11、x64。または Linux（X11、x64）。
-- speech.cpp のリリースにあるエンジンを `bin/` に置く。Windows は `speech.dll`、`speech.lib`、`speech.h`
+- speech.cpp のリリースにあるエンジンを `bin/` に置く。Windows は `speech.dll`、`ggml*.dll`、`speech.lib`、`speech.h`
   （releases ページの `speech-<version>-windows-x64-vulkan.zip`）、Linux は `libspeech.so.4` と `libspeech.so`
   （`speech-<version>-linux-x64-cpu.zip`）。
 - 認識モデルは1つ。アーカイブには含まれません。[モデル](#モデル) を参照。
@@ -38,12 +38,14 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 
 | モデル | 既定 | q8_0 | f16 | q6_k | q5_k | q4_k |
 |---|---|---|---|---|---|---|
+| `haas-ja-v1.5` | q8_0 | 684 MB | 1.26 GB | 536 MB | 455 MB | 379 MB |
 | `parakeet-tdt_ctc-0.6b-ja` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
 | `reazonspeech-v2` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
 | `qwen3-asr-0.6b` | q8_0 | 842 MB | — | 681 MB | 594 MB | 511 MB |
 
-この3つがカタログの日本語に対応する認識モデルです。`--fetch` が書くファイル名は:
+この4つがカタログの日本語に対応する認識モデルです。`--fetch` が書くファイル名は:
 
+- `haas-ja-v1.5`: `Haas-629M-ja-v1.5-<TYPE>.gguf`、`TYPE` は `Q8_0`、`F16`、`Q6_K`、`Q5_K`、`Q4_K`（`speech.cpp` 0.20.0 以降が必要）
 - `parakeet-tdt_ctc-0.6b-ja`: `parakeet-tdt_ctc-0.6B-ja-<TYPE>.gguf`、`TYPE` は `Q8_0`、`F16`、`Q6_K`、`Q5_K`、`Q4_K`
 - `reazonspeech-v2`: `reazonspeech-nemo-619M-v2-<TYPE>.gguf`、同じ5タイプ
 - `qwen3-asr-0.6b`: `Qwen3-ASR-0.6B-<TYPE>.gguf`、`TYPE` は `Q8_0`、`Q6_K`、`Q5_K`、`Q4_K`
@@ -63,7 +65,7 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 ダウンロードが中断すると、モデルの隣に `.part` が残り、次回の取得はそれを再開します。進捗は実行ファイルの隣の
 `talka-download.log` に出ます。実行中でも読めます。
 
-そのためリリースのアーカイブは小さくできます。Windows は `talka.exe`、`speech.dll`、`talka.json` のZIP、
+そのためリリースのアーカイブは小さくできます。Windows は `talka.exe`、`speech.dll`、`ggml*.dll`、`talka.json` のZIP、
 Linux は `talka`、`libspeech.so.4`、`talka.json` のtar.gz だけで、モデルは初回起動時にダウンロードされます。
 
 ### その他のモデル（手動配置）
@@ -80,7 +82,7 @@ cmake -B build
 cmake --build build --config Release
 ```
 
-`build\Release\talka.exe` と、その隣の `speech.dll` がアプリです。
+`build\Release\talka.exe` と、その隣の `speech.dll`、`ggml*.dll` がアプリです。
 
 ## Linux ビルド
 
@@ -117,7 +119,7 @@ build/talka
 
 ダブルクリック（Windows）か `build/talka`（Linux）で起動できます。設定は実行ファイルの隣、そしてその上位のフォルダから
 探すので、`models` フォルダと一緒にある設定が見つかります。インストールするときは、Windows は `talka.exe`、
-`speech.dll`、`talka.json`、`models` フォルダを、Linux は `talka`、`libspeech.so.4`、`talka.json`、`models`
+`speech.dll`、`ggml*.dll`、`talka.json`、`models` フォルダを、Linux は `talka`、`libspeech.so.4`、`talka.json`、`models`
 フォルダを1つのフォルダに置いてください。Linux のランチャとアイコンは
 `cmake --install build --prefix ~/.local` を参照。
 
