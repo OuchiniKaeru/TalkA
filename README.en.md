@@ -37,16 +37,16 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja     the default model, at q8_0
 talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 ```
 
-| model | default | q8_0 | f16 | q6_k | q5_k | q4_k |
-|---|---|---|---|---|---|---|
-| `haas-ja-v1.5` | q8_0 | 684 MB | 1.26 GB | 536 MB | 455 MB | 379 MB |
-| `parakeet-tdt_ctc-0.6b-ja` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
-| `reazonspeech-v2` | q8_0 | 661 MB | 1.2 GB | 514 MB | 433 MB | 357 MB |
-| `qwen3-asr-0.6b` | q8_0 | 842 MB | — | 681 MB | 594 MB | 511 MB |
+| model                        | default | q8_0   | f16     | q6_k   | q5_k   | q4_k   |
+| ---------------------------- | ------- | ------ | ------- | ------ | ------ | ------ |
+| `haas-ja-v1.5`             | q8_0    | 684 MB | 1.26 GB | 536 MB | 455 MB | 379 MB |
+| `parakeet-tdt_ctc-0.6b-ja` | q8_0    | 661 MB | 1.2 GB  | 514 MB | 433 MB | 357 MB |
+| `reazonspeech-v2`          | q8_0    | 661 MB | 1.2 GB  | 514 MB | 433 MB | 357 MB |
+| `qwen3-asr-0.6b`           | q8_0    | 842 MB | —      | 681 MB | 594 MB | 511 MB |
 
 The four are the Japanese-capable recognition models of the catalog. The file `--fetch` writes is named:
 
-- `haas-ja-v1.5`: `Haas-629M-ja-v1.5-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `F16`, `Q6_K`, `Q5_K`, `Q4_K` (requires `speech.cpp` 0.20.0 or later)
+- `haas-ja-v1.5`: `Haas-629M-ja-v1.5-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `F16`, `Q6_K`, `Q5_K`, `Q4_K` (requires `speech.cpp` 0.20.0 or later; [sakasegawa/Haas-ja-v1.5-GGUF](https://huggingface.co/sakasegawa/Haas-ja-v1.5-GGUF) / base model: [third-intelligence/Haas-ja-v1.5](https://huggingface.co/third-intelligence/Haas-ja-v1.5))
 - `parakeet-tdt_ctc-0.6b-ja`: `parakeet-tdt_ctc-0.6B-ja-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `F16`, `Q6_K`, `Q5_K`, `Q4_K`
 - `reazonspeech-v2`: `reazonspeech-nemo-619M-v2-<TYPE>.gguf`, the same five types
 - `qwen3-asr-0.6b`: `Qwen3-ASR-0.6B-<TYPE>.gguf`, `TYPE` one of `Q8_0`, `Q6_K`, `Q5_K`, `Q4_K`
@@ -62,6 +62,20 @@ To run one, name its file in `talka.json` and fetch it:
 ```
 talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 ```
+
+To use `haas-ja-v1.5` (`q8_0`):
+
+```json
+{
+  "model": "models/Haas-629M-ja-v1.5-Q8_0.gguf"
+}
+```
+
+```
+talka --fetch haas-ja-v1.5
+```
+
+For another weight type, pass it explicitly, e.g. `talka --fetch haas-ja-v1.5 q4_k`.
 
 A download interrupted leaves a `.part` file beside the model, which the next fetch resumes. The progress goes to
 `talka-download.log` beside the executable, which can be read while it runs.

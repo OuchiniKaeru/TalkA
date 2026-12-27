@@ -45,7 +45,7 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 
 この4つがカタログの日本語に対応する認識モデルです。`--fetch` が書くファイル名は:
 
-- `haas-ja-v1.5`: `Haas-629M-ja-v1.5-<TYPE>.gguf`、`TYPE` は `Q8_0`、`F16`、`Q6_K`、`Q5_K`、`Q4_K`（`speech.cpp` 0.20.0 以降が必要）
+- `haas-ja-v1.5`: `Haas-629M-ja-v1.5-<TYPE>.gguf`、`TYPE` は `Q8_0`、`F16`、`Q6_K`、`Q5_K`、`Q4_K`（`speech.cpp` 0.20.0 以降が必要。[sakasegawa/Haas-ja-v1.5-GGUF](https://huggingface.co/sakasegawa/Haas-ja-v1.5-GGUF) / 元モデル: [third-intelligence/Haas-ja-v1.5](https://huggingface.co/third-intelligence/Haas-ja-v1.5)）
 - `parakeet-tdt_ctc-0.6b-ja`: `parakeet-tdt_ctc-0.6B-ja-<TYPE>.gguf`、`TYPE` は `Q8_0`、`F16`、`Q6_K`、`Q5_K`、`Q4_K`
 - `reazonspeech-v2`: `reazonspeech-nemo-619M-v2-<TYPE>.gguf`、同じ5タイプ
 - `qwen3-asr-0.6b`: `Qwen3-ASR-0.6B-<TYPE>.gguf`、`TYPE` は `Q8_0`、`Q6_K`、`Q5_K`、`Q4_K`
@@ -61,6 +61,20 @@ talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 ```
 talka --fetch parakeet-tdt_ctc-0.6b-ja q4_k
 ```
+
+`haas-ja-v1.5`（`q8_0`）を使う場合:
+
+```json
+{
+  "model": "models/Haas-629M-ja-v1.5-Q8_0.gguf"
+}
+```
+
+```
+talka --fetch haas-ja-v1.5
+```
+
+別の量子化タイプを指定する場合は `talka --fetch haas-ja-v1.5 q4_k` のように実行します。
 
 ダウンロードが中断すると、モデルの隣に `.part` が残り、次回の取得はそれを再開します。進捗は実行ファイルの隣の
 `talka-download.log` に出ます。実行中でも読めます。
