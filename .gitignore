@@ -12,6 +12,7 @@ bin/libspeech.so.*
 # The weights, fetched with --fetch, and the build.
 models/
 build/
+docs/
 
 # What a run leaves behind.
 talka.json
@@ -26,6 +27,7 @@ CONERR$
 dist/
 TalkA-*.tar.gz
 TalkA-*.zip
+TalkA-linux-*/
 
 # The plan's scratch: a brief, a ledger and a review package for one change.
 .superpowers/
